@@ -53,6 +53,8 @@ Dans chaque article, renseignez une catégorie et des mots-clés séparés par d
 
 Sur la page « Articles », le champ « Rechercher » trouve les articles par titre, résumé, catégorie, mot-clé ou auteur, sans tenir compte des accents. Les résultats sont affichés par pages de 9 ; l’adresse garde la recherche et la page, pour la partager ou revenir en arrière. Chaque article indique son temps de lecture (220 mots par minute) et propose des liens vers l’article précédent et le suivant.
 
+La page d’entrée s’affiche avant l’accueil, à la première visite de la session : une photo plein écran, le nom du blog, une phrase et le bouton « Entrer sur le blog » (Échap fonctionne aussi). Elle ne revient pas tant que le navigateur reste ouvert, et les autres pages ne l’affichent pas. La photo et la phrase se règlent dans **Le blog → Page d’entrée** ; sans photo, le fond est sombre. La photo choisie est publiée avec le site.
+
 Une adresse inexistante affiche une page « Page introuvable » avec une recherche et les trois derniers articles. Pour la modifier, éditez `404.html`.
 
 La page d’un article propose jusqu’à trois articles liés, choisis parmi les articles publiés qui partagent sa catégorie ou ses mots-clés. Si aucun article ne correspond, la section reste masquée.

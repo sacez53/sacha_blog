@@ -277,3 +277,43 @@ test('temps de lecture et liens vers les articles voisins', () => {
   assert.match(c.renderArticleNavigation({ slug: 'ancien' }, list), /Milieu &lt;b&gt;/);
   assert.equal(c.renderArticleNavigation({ slug: 'absent' }, list), '');
 });
+
+function welcomeSetup(seen) {
+  const events = {}, classes = new Set(), storage = new Map(seen ? [['blog-welcome-seen', '1']] : []);
+  const dialogEvents = {}, enter = { focused: false, focus() { this.focused = true; }, addEventListener(name, callback) { dialogEvents[`enter-${name}`] = callback; } };
+  const text = { textContent: 'Texte de secours' }, title = { textContent: '' };
+  const dialog = { open: false, removed: false, classList: { add() {} }, inserted: '',
+    showModal() { this.open = true; }, close() { this.open = false; dialogEvents.close(); }, remove() { this.removed = true; },
+    insertAdjacentHTML(position, html) { this.inserted = html; }, querySelector: (selector) => selector === '.welcome-enter' ? enter : null,
+    addEventListener(name, callback) { dialogEvents[name] = callback; } };
+  const elements = { welcome: dialog, 'welcome-text': text, 'welcome-title': title };
+  const document = { documentElement: { classList: { add: (name) => classes.add(name), remove: (name) => classes.delete(name) } },
+    addEventListener: (name, callback) => (events[name] ??= []).push(callback), getElementById: (id) => elements[id] || null, querySelector: () => null };
+  const context = vm.createContext({ document, HTMLDialogElement: function () {}, console: { error() {} },
+    sessionStorage: { getItem: (key) => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) },
+    setTimeout: () => 0, matchMedia: () => ({ matches: true }),
+    fetchJSON: async () => ({ title: 'Mon blog', welcomeText: 'Bienvenue', welcomeImage: 'assets/images/entree.jpg' }),
+    loadImageManifest: async () => {}, imageAttributes: (src) => `src="${src}"` });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../assets/js/welcome.js'), 'utf8'), context);
+  return { events, classes, storage, dialog, dialogEvents, enter, text, title };
+}
+
+test('la page d’entrée s’ouvre une fois par session puis laisse place à l’accueil', async () => {
+  const first = welcomeSetup(false);
+  assert.ok(first.classes.has('welcome-pending'));
+  await first.events.DOMContentLoaded[0]();
+  assert.equal(first.dialog.open, true);
+  assert.equal(first.classes.has('welcome-pending'), false);
+  assert.equal(first.text.textContent, 'Bienvenue');
+  assert.equal(first.title.textContent, 'Mon blog');
+  assert.ok(first.dialog.inserted.includes('assets/images/entree.jpg'));
+  assert.equal(first.enter.focused, true);
+  first.dialog.close();
+  assert.equal(first.storage.get('blog-welcome-seen'), '1');
+  assert.equal(first.dialog.removed, true);
+  assert.equal(first.classes.has('welcome-open'), false);
+
+  const again = welcomeSetup(true);
+  assert.equal(again.classes.has('welcome-pending'), false);
+  assert.equal(again.events.DOMContentLoaded, undefined);
+});

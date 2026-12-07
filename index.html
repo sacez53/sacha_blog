@@ -7,8 +7,19 @@
   <title>Blog — Accueil</title>
   <link rel="icon" href="./assets/images/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./assets/css/style.css">
+  <!-- Page d'entrée : chargé tôt pour ne pas montrer l'accueil avant elle -->
+  <script src="assets/js/welcome.js"></script>
 </head>
 <body>
+
+  <!-- ===== PAGE D'ENTRÉE (première visite de la session) ===== -->
+  <dialog class="welcome" id="welcome" aria-labelledby="welcome-title" aria-describedby="welcome-text">
+    <div class="welcome-content">
+      <h2 class="welcome-title" id="welcome-title">Sacha G. Photographe</h2>
+      <p class="welcome-text" id="welcome-text">Saisir l'instant, garder le souvenir.</p>
+      <button type="button" class="welcome-enter">Entrer sur le blog <span aria-hidden="true">→</span></button>
+    </div>
+  </dialog>
 
   <!-- Lien d'évitement pour la navigation au clavier -->
   <a href="#main-content" class="skip-link">Aller au contenu</a>

@@ -991,3 +991,89 @@ section {
 .not-found-links { font-size: .9375rem; }
 .not-found-latest { margin-top: 2.5rem; }
 .not-found-latest[hidden] { display: none; }
+
+/* --- Page d'entrée (première visite de la session) --- */
+html.welcome-pending body { visibility: hidden; }
+html.welcome-pending .welcome { visibility: visible; }
+html.welcome-open { overflow: hidden; }
+.welcome {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: #111;
+  color: #fff;
+  overflow: hidden;
+  transition: opacity .45s ease;
+}
+.welcome[open] { display: flex; align-items: flex-end; }
+.welcome::backdrop { background: #111; }
+.welcome.is-leaving { opacity: 0; }
+.welcome-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transform: scale(1.04);
+  transition: opacity 1.2s ease, transform 6s ease-out;
+}
+.welcome-image.is-loaded { opacity: 1; transform: none; }
+.welcome::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(0,0,0,.78) 0%, rgba(0,0,0,.3) 50%, rgba(0,0,0,.1) 100%);
+  pointer-events: none;
+}
+.welcome-content {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 0 1.5rem clamp(3rem, 10vh, 6rem);
+}
+.welcome-title {
+  font-size: .85rem;
+  font-weight: 600;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  margin-bottom: .8rem;
+  color: #fff;
+}
+.welcome-text {
+  font-size: clamp(2.2rem, 6.5vw, 4.5rem);
+  line-height: 1.05;
+  font-weight: 700;
+  letter-spacing: -.02em;
+  max-width: 14ch;
+  margin-bottom: 2rem;
+  text-wrap: balance;
+}
+.welcome-enter {
+  display: inline-flex;
+  align-items: center;
+  gap: .6rem;
+  padding: .85rem 1.5rem;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  color: #1a1a1a;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform .2s ease;
+}
+.welcome-enter:hover { transform: translateY(-2px); }
+.welcome-enter:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  .welcome, .welcome-image, .welcome-enter { transition: none; }
+  .welcome-image { transform: none; }
+}

@@ -713,12 +713,16 @@ async function uploadFiles(files, replace = null) {
   } finally { uploadButtons.forEach(b => { b.disabled = false; }); }
 }
 
+function welcomePreview(value) {
+  return value ? `<img class="cover" src="${esc(imageURL(value))}" alt="Photo actuelle de la page d’entrée">` : '<div class="cover cover-placeholder">Aucune photo : fond sombre</div>';
+}
+
 function renderSettings() {
   const s = state.settings;
   const field = (key,label,limit=500,type='text') => `<label class="field">${label}<input type="${type}" data-setting="${key}" value="${esc(s[key])}" maxlength="${limit}" ${['title','author'].includes(key) ? 'required' : ''}></label>`;
   workspace.innerHTML = pageHeading('L’IDENTITÉ DU SITE', 'Le blog', 'Vos textes de présentation et les visuels qui signent votre blog.', button('save-settings','Enregistrer les réglages','','primary')) +
     `<div class="settings-grid"><div><section class="panel"><h2>Identité et présentation</h2>${field('title','Nom du blog')}<label class="field">Description du blog<textarea data-setting="description" maxlength="500">${esc(s.description)}</textarea></label><div class="form-grid">${field('author','Nom de l’auteur')}${field('role','Rôle ou activité')}</div><label class="field">Présentation dans la fiche auteur<textarea data-setting="bio" maxlength="3000">${esc(s.bio)}</textarea></label>${field('footer','Texte du pied de page')}${field('siteUrl','Adresse publique du blog',500,'url')}<p class="field-hint">Cette adresse est utilisée pour les liens de partage. Elle doit commencer par https://.</p></section><section class="panel"><h2>Page À propos</h2>${field('aboutTitle','Titre de la page')}${field('aboutSubtitle','Sous-titre')}<label class="field">Présentation<textarea data-setting="aboutIntro" maxlength="10000">${esc(s.aboutIntro)}</textarea></label>${field('aboutJourneyTitle','Titre du parcours')}<label class="field">Parcours<textarea data-setting="aboutJourney" maxlength="10000">${esc(s.aboutJourney)}</textarea></label>${field('aboutContactTitle','Titre du contact')}<label class="field">Texte de contact<textarea data-setting="aboutContact" maxlength="10000">${esc(s.aboutContact)}</textarea></label><p class="field-hint">Séparez les paragraphes par une ligne vide. Le portrait et les liens se règlent sur cette page.</p><a class="button small" href="/a-propos.html" target="_blank" rel="noopener">Voir la page enregistrée ↗</a></section><section class="panel"><h2>Liens de contact</h2>${field('email','Adresse email',500,'email')}${field('instagram','Lien Instagram',500,'url')}${field('github','Lien des projets',500,'url')}<p class="field-hint">Ces liens sont affichés sur la page À propos. Laissez un champ vide pour masquer le lien correspondant.</p></section></div>
-    <div><section class="panel"><h2>Les visuels du blog</h2><div class="settings-images"><div><label>Portrait de l’auteur</label><img id="setting-avatar-preview" src="${esc(imageURL(s.avatar))}" alt="Portrait actuel">${button('setting-image','Changer le portrait','data-key="avatar"')}</div><div><label>Icône du navigateur</label><img id="setting-favicon-preview" src="${esc(imageURL(s.favicon))}" alt="Icône actuelle">${button('setting-image','Changer l’icône','data-key="favicon"')}</div></div><p class="field-hint">Le portrait est utilisé dans la fiche auteur et sur la page À propos. Pour l’icône, choisissez une image carrée.</p></section><section class="panel"><h2>Préparer la mise en ligne</h2><p class="field-hint">Téléchargez les fichiers publics du blog dans une archive ZIP. Les brouillons, le gestionnaire et les sauvegardes restent sur cet ordinateur.</p><div class="actions" style="margin-top:18px">${button('export','Exporter le site')}</div><div class="about-preview">Enregistrer met à jour les fichiers locaux. L’archive peut ensuite être envoyée à votre hébergeur.</div></section>${schedulePanel()}</div></div>`;
+    <div><section class="panel"><h2>Page d’entrée</h2><div id="welcome-preview">${welcomePreview(s.welcomeImage)}</div><div class="actions">${button('setting-image','Choisir la photo','data-key="welcomeImage"','small')}${s.welcomeImage ? button('clear-welcome-image','Retirer','','small') : ''}</div><label class="field" style="margin-top:18px">Phrase d’accueil<textarea data-setting="welcomeText" maxlength="300" style="min-height:70px">${esc(s.welcomeText)}</textarea></label><p class="field-hint">Cet écran s’affiche avant l’accueil, à la première visite. La photo choisie sera publiée avec le site.</p></section><section class="panel"><h2>Les visuels du blog</h2><div class="settings-images"><div><label>Portrait de l’auteur</label><img id="setting-avatar-preview" src="${esc(imageURL(s.avatar))}" alt="Portrait actuel">${button('setting-image','Changer le portrait','data-key="avatar"')}</div><div><label>Icône du navigateur</label><img id="setting-favicon-preview" src="${esc(imageURL(s.favicon))}" alt="Icône actuelle">${button('setting-image','Changer l’icône','data-key="favicon"')}</div></div><p class="field-hint">Le portrait est utilisé dans la fiche auteur et sur la page À propos. Pour l’icône, choisissez une image carrée.</p></section><section class="panel"><h2>Préparer la mise en ligne</h2><p class="field-hint">Téléchargez les fichiers publics du blog dans une archive ZIP. Les brouillons, le gestionnaire et les sauvegardes restent sur cet ordinateur.</p><div class="actions" style="margin-top:18px">${button('export','Exporter le site')}</div><div class="about-preview">Enregistrer met à jour les fichiers locaux. L’archive peut ensuite être envoyée à votre hébergeur.</div></section>${schedulePanel()}</div></div>`;
 }
 function schedulePanel() {
   const s = state.schedule || {};
@@ -997,7 +1001,13 @@ document.addEventListener('click', event => {
       }
       if (action === 'setting-image') {
         const key = control.dataset.key;
-        await chooseImage(path => { state.settings[key] = path; $(`#setting-${key}-preview`).src = imageURL(path); markDirty(); }); return;
+        await chooseImage(path => {
+          state.settings[key] = path; markDirty();
+          if (key === 'welcomeImage') renderSettings(); else $(`#setting-${key}-preview`).src = imageURL(path);
+        }); return;
+      }
+      if (action === 'clear-welcome-image') {
+        state.settings.welcomeImage = ''; markDirty(); renderSettings(); return;
       }
       if (action === 'save-settings') {
         const invalid = $$('input, textarea', workspace).find(element => !element.checkValidity());

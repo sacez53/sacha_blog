@@ -85,7 +85,8 @@ function loadImageManifest() {
 const imageSizes = {
   card: '(max-width: 600px) 100vw, 370px',
   wide: '(max-width: 740px) 100vw, 740px',
-  gallery: '(max-width: 600px) 50vw, 240px'
+  gallery: '(max-width: 600px) 50vw, 240px',
+  full: '100vw'
 };
 
 /** Attributs src, srcset, sizes, width et height d'une photo de la médiathèque. */

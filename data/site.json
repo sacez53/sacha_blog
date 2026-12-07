@@ -16,6 +16,8 @@
   "aboutContactTitle": "Me contacter",
   "aboutContact": "Vous pouvez me retrouver sur les réseaux sociaux ou m'envoyer un email pour échanger sur divers sujets.",
   "siteUrl": "https://sacez53.github.io/sachaphoto_blog/",
+  "welcomeText": "Saisir l’instant, garder le souvenir.",
   "avatar": "assets/images/author-avatar.jpg",
-  "favicon": "assets/images/favicon.svg"
+  "favicon": "assets/images/favicon.svg",
+  "welcomeImage": "assets/images/hf6a1541-jpg.jpg"
 }

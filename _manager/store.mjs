@@ -18,7 +18,8 @@ const aboutDefaults = {
   aboutJourneyTitle: 'Mon parcours',
   aboutJourney: "Je suis photographe amateur depuis plusieurs années, avec une passion particulière pour la photo animalière et la photo portraits\n\nJe suis aussi en 2eme année de BUT MMI (Métier du multimédia et de l'internet) à Laval en mayenne.",
   aboutContactTitle: 'Me contacter', aboutContact: "Vous pouvez me retrouver sur les réseaux sociaux ou m'envoyer un email pour échanger sur divers sujets.",
-  siteUrl: 'https://sacez53.github.io/sachaphoto_blog/'
+  siteUrl: 'https://sacez53.github.io/sachaphoto_blog/',
+  welcomeText: 'Saisir l’instant, garder le souvenir.'
 };
 const mediaPattern = /^assets\/images\/(?:[\p{L}\p{N}_ .()-]+\/)*[\p{L}\p{N}_ .()-]+\.(?:jpe?g|png|gif|webp|svg|ico|avif)$/iu;
 const text = (value, label, max = 20000, required = false) => {
@@ -300,6 +301,7 @@ export function createStore(root) {
     }
     settings.avatar = mediaPath(input.avatar, false);
     settings.favicon = mediaPath(input.favicon, false);
+    settings.welcomeImage = mediaPath(input.welcomeImage || '');
     commit('Réglages du blog', new Map([['data/site.json', json(settings)]]));
     return getSettings();
   }
@@ -314,6 +316,7 @@ export function createStore(root) {
     }
     if (settings.avatar === media) result.push('Portrait de l’auteur');
     if (settings.favicon === media) result.push('Icône du blog');
+    if (settings.welcomeImage === media) result.push('Page d’entrée');
     // Les fichiers HTML gardent un visuel de secours avant le chargement des réglages.
     for (const source of sources) {
       if (source?.includes(media) && !result.includes('Visuel de secours du site')) result.push('Visuel de secours du site');
@@ -337,7 +340,7 @@ export function createStore(root) {
       }
       for (const image of images) addUsage(image, `${article.title}${article.status === 'draft' ? ' (brouillon)' : ''}`);
     }
-    addUsage(settings.avatar, 'Portrait de l’auteur'); addUsage(settings.favicon, 'Icône du blog');
+    addUsage(settings.avatar, 'Portrait de l’auteur'); addUsage(settings.favicon, 'Icône du blog'); addUsage(settings.welcomeImage, 'Page d’entrée');
     const present = new Set();
     function walk(folder) {
       if (!fs.existsSync(file(folder))) return;
@@ -540,7 +543,7 @@ export function createStore(root) {
       if (encrypted) { try { plaintext = decrypt(currentKey(), value); } catch { fail('Cette sauvegarde d’article programmé ne peut pas être lue avec la clé de cet ordinateur.', 422); } }
       const content = JSON.parse(plaintext.toString('utf8'));
       const images = relative === `${local}/albums.json` ? content.flatMap(album => album.images) :
-        [content.image, content.avatar, content.favicon, ...(content.content || []).flatMap(b => [b.src, ...(b.images || []).map(image => image.src)])].filter(Boolean);
+        [content.image, content.avatar, content.favicon, content.welcomeImage, ...(content.content || []).flatMap(b => [b.src, ...(b.images || []).map(image => image.src)])].filter(Boolean);
       for (const image of images) if (!(changes.has(image) ? changes.get(image) : bytes(image))) fail('Une image de cette sauvegarde manque. Restaurez d’abord l’image correspondante.', 409);
     }
     commit(`Restauration : ${manifest.label}`, changes);

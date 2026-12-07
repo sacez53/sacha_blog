@@ -345,6 +345,20 @@ test('la vérification signale les descriptions manquantes et exclut les brouill
   assert.ok(report.issues.some(issue => issue.detail.includes('lecteurs d’écran')));
   assert.ok(report.issues.every(issue => issue.slug !== 'brouillon'));
 });
+test('la photo de la page d’entrée est validée, signalée dans la médiathèque et publiée', t => {
+  const { root, store, write } = fixture(t);
+  write('assets/images/entree.png', png);
+  const settings = store.getSettings();
+  assert.equal(settings.welcomeText, 'Saisir l’instant, garder le souvenir.');
+  assert.ok(!publicFiles(root).includes('assets/images/entree.png'));
+  const saved = store.saveSettings({ ...settings, welcomeImage: 'assets/images/entree.png', welcomeText: 'Bienvenue' });
+  assert.equal(saved.welcomeImage, 'assets/images/entree.png');
+  assert.equal(saved.welcomeText, 'Bienvenue');
+  assert.ok(store.listMedia().find(item => item.path === 'assets/images/entree.png').usedBy.includes('Page d’entrée'));
+  assert.ok(publicFiles(root).includes('assets/images/entree.png'));
+  assert.throws(() => store.saveSettings({ ...saved, welcomeImage: 'assets/images/absente.png' }), /médiathèque/);
+  assert.equal(store.saveSettings({ ...saved, welcomeImage: '' }).welcomeImage, '');
+});
 test('la page À propos conserve ses valeurs après la modification des réglages', t => {
   const {store} = fixture(t);
   const settings = store.getSettings();
