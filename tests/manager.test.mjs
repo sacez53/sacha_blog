@@ -464,3 +464,121 @@ test('le serveur expose les albums avec protection de session et sert le créate
   const script = await fetch(`${base}/manager/carousel.js`);
   assert.equal(script.status, 200); assert.match(script.headers.get('content-type'), /javascript/);
 });
+
+function filesUnder(directory) {
+  if (!fs.existsSync(directory)) return [];
+  return fs.readdirSync(directory, { withFileTypes: true }).flatMap(entry => entry.isDirectory() ? filesUnder(path.join(directory, entry.name)) : [path.join(directory, entry.name)]);
+}
+test('un article programmé est chiffré dans le dépôt jusqu’à son échéance', t => {
+  const { store, root, write } = fixture(t);
+  write('assets/images/secret-photo.png', png);
+  const publishAt = '2035-06-12T12:00:00+02:00', due = Date.parse(publishAt);
+  const saved = store.saveArticle(article({ slug: 'surprise', title: 'Titre confidentiel', status: 'published', publishAt, image: 'assets/images/secret-photo.png' }));
+  assert.equal(saved.status, 'published'); assert.equal(saved.title, 'Titre confidentiel');
+  assert.deepEqual(store.catalog(), []);
+  assert.equal(fs.existsSync(path.join(root, 'data/articles/surprise.json')), false);
+  for (const name of filesUnder(path.join(root, 'data'))) {
+    const content = fs.readFileSync(name);
+    assert.ok(!content.includes('confidentiel') && !content.includes('surprise') && !content.includes('secret-photo'), name);
+  }
+  assert.equal(filesUnder(path.join(root, 'data/scheduled/media')).length, 1);
+  assert.match(fs.readFileSync(path.join(root, 'assets/images/.gitignore'), 'utf8'), /^\/secret-photo\.png$/m);
+  assert.deepEqual(store.listArticles().map(item => item.slug), ['surprise']);
+  assert.ok(!publicFiles(root, due - 1).some(name => name.includes('secret-photo') || name.includes('surprise')));
+  // GitHub n'a pas la photo ignorée : elle vient de sa copie chiffrée.
+  fs.rmSync(path.join(root, 'assets/images/secret-photo.png'));
+  build(root, due);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'dist/data/articles/surprise.json'))).title, 'Titre confidentiel');
+  assert.deepEqual(fs.readFileSync(path.join(root, 'dist/assets/images/secret-photo.png')), png);
+  assert.ok(fs.existsSync(path.join(root, 'dist/partage/surprise/index.html')));
+  assert.ok(checkSite(store).issues.every(issue => issue.severity !== 'error'));
+});
+test('sans la clé, GitHub ignore les articles programmés ; le secret les publie', t => {
+  const { store, root } = fixture(t);
+  const publishAt = '2035-06-12T12:00:00+02:00', due = Date.parse(publishAt);
+  store.saveArticle(article({ slug: 'plus-tard', status: 'published', publishAt }));
+  const key = fs.readFileSync(path.join(root, '.blog-manager/schedule.key'), 'utf8').trim();
+  fs.rmSync(path.join(root, '.blog-manager/schedule.key'));
+  t.mock.method(console, 'warn', () => {});
+  assert.deepEqual(publishedCatalog(root, due), []);
+  assert.equal(store.scheduleStatus().locked, 1);
+  const previous = process.env.BLOG_SCHEDULE_KEY;
+  process.env.BLOG_SCHEDULE_KEY = key;
+  t.after(() => { if (previous === undefined) delete process.env.BLOG_SCHEDULE_KEY; else process.env.BLOG_SCHEDULE_KEY = previous; });
+  assert.deepEqual(publishedCatalog(root, due).map(item => item.slug), ['plus-tard']);
+  process.env.BLOG_SCHEDULE_KEY = 'abc';
+  assert.throws(() => publishedCatalog(root, due), /64 caractères/);
+});
+test('à l’échéance, le gestionnaire publie l’article en clair ; un retour en brouillon retire la copie chiffrée', t => {
+  const { store, root } = fixture(t);
+  const publishAt = '2035-06-12T12:00:00+02:00', due = Date.parse(publishAt);
+  store.saveArticle(article({ slug: 'bientot', status: 'published', publishAt }));
+  t.mock.method(Date, 'now', () => due + 1000);
+  assert.deepEqual(store.syncSchedule(), ['bientot']);
+  assert.deepEqual(store.catalog().map(item => item.slug), ['bientot']);
+  assert.ok(fs.existsSync(path.join(root, 'data/articles/bientot.json')));
+  assert.deepEqual(filesUnder(path.join(root, 'data/scheduled')), []);
+  t.mock.restoreAll();
+  const later = store.saveArticle(article({ slug: 'encore', status: 'published', publishAt }));
+  store.saveArticle({ ...later, status: 'draft' }, 'encore');
+  assert.deepEqual(filesUnder(path.join(root, 'data/scheduled')), []);
+  assert.equal(store.getArticle('encore').status, 'draft');
+});
+test('une suppression puis une restauration d’article programmé restent chiffrées', t => {
+  const { store, root } = fixture(t);
+  const saved = store.saveArticle(article({ slug: 'cache', status: 'published', publishAt: '2035-06-12T12:00:00+02:00' }));
+  store.deleteArticle('cache', saved.revision);
+  assert.deepEqual(filesUnder(path.join(root, 'data/scheduled')), []);
+  store.restore(store.history()[0].id);
+  assert.equal(store.getArticle('cache').title, 'Un article');
+  assert.equal(filesUnder(path.join(root, 'data/scheduled')).length, 1);
+});
+test('les photos inutilisées ou réservées aux brouillons ne sont pas exportées', t => {
+  const { store, root, write } = fixture(t);
+  write('assets/images/brouillon.png', png); write('assets/images/inutile.png', png);
+  store.saveArticle(article({ slug: 'prive', image: 'assets/images/brouillon.png' }));
+  const files = publicFiles(root);
+  assert.ok(files.includes('assets/images/test.png'));
+  assert.ok(!files.includes('assets/images/brouillon.png') && !files.includes('assets/images/inutile.png') && !files.includes('assets/images/.gitignore'));
+  const ignore = fs.readFileSync(path.join(root, 'assets/images/.gitignore'), 'utf8');
+  assert.match(ignore, /^\/brouillon\.png$/m); assert.match(ignore, /^\/inutile\.png$/m); assert.doesNotMatch(ignore, /test\.png/);
+});
+test('les anciennes sauvegardes sont purgées, les récentes conservées', t => {
+  const { store } = fixture(t);
+  for (let i = 0; i < 5; i++) store.saveArticle(article({ slug: `article-${i}` }));
+  assert.equal(store.history().length, 5);
+  assert.equal(store.pruneHistory(Date.now() + 40 * 86400000, { keep: 2 }), 3);
+  assert.equal(store.history().length, 2);
+  assert.equal(store.pruneHistory(Date.now(), { keep: 0 }), 0);
+});
+test('l’optimisation retire les métadonnées et crée les versions réduites', async t => {
+  const { root } = fixture(t);
+  const { optimizeImages } = await import('../_manager/optimize-images.mjs');
+  const directory = path.join(root, 'site');
+  fs.mkdirSync(path.join(directory, 'assets/images/reportage'), { recursive: true }); fs.mkdirSync(path.join(directory, 'data'));
+  fs.writeFileSync(path.join(directory, 'data/site.json'), JSON.stringify({ avatar: 'assets/images/portrait.jpg' }));
+  for (const name of ['portrait.jpg', 'reportage/photo.jpg', 'petite.png', 'icone.svg']) fs.writeFileSync(path.join(directory, 'assets/images', name), Buffer.from(`original ${name}`));
+  // Faux sharp : photo 3000 × 2000 avec EXIF, petite image de 400 × 300 sans métadonnées.
+  const fake = input => {
+    const big = !input.includes('petite');
+    let width = big ? 3000 : 400, height = big ? 2000 : 300;
+    const pipeline = {
+      metadata: async () => ({ width, height, orientation: 1, exif: big ? Buffer.from('exif') : undefined }),
+      rotate: () => pipeline,
+      resize: options => { const scale = Math.min(1, options.width / width, (options.height || Infinity) / height); width = Math.round(width * scale); height = Math.round(height * scale); return pipeline; },
+      jpeg: () => pipeline, png: () => pipeline, webp: () => pipeline, avif: () => pipeline,
+      toBuffer: async () => ({ data: Buffer.from(`web ${width}`.padEnd(big ? 1 : 500, '.')), info: { width, height } })
+    };
+    return pipeline;
+  };
+  const result = await optimizeImages(directory, fake);
+  assert.equal(result.files, 3);
+  const manifest = JSON.parse(fs.readFileSync(path.join(directory, 'data/images.json')));
+  assert.deepEqual(manifest['assets/images/reportage/photo.jpg'], { width: 2048, height: 1365, variants: [480, 960, 1600].map(w => ({ src: `assets/images/@tailles/reportage/photo-${w}w.jpg`, width: w })) });
+  assert.deepEqual(manifest['assets/images/portrait.jpg'], { width: 640, height: 427, variants: [] });
+  assert.deepEqual(manifest['assets/images/petite.png'], { width: 400, height: 300, variants: [] });
+  assert.equal(fs.readFileSync(path.join(directory, 'assets/images/petite.png'), 'utf8'), 'original petite.png');
+  assert.equal(fs.readFileSync(path.join(directory, 'assets/images/reportage/photo.jpg'), 'utf8'), 'web 2048');
+  assert.ok(fs.existsSync(path.join(directory, 'assets/images/@tailles/reportage/photo-480w.jpg')));
+  assert.equal(manifest['assets/images/icone.svg'], undefined);
+});

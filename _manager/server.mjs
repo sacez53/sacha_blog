@@ -30,6 +30,9 @@ function body(request) {
 
 export async function startServer({ root = projectRoot, port = 4899 } = {}) {
   const store = createStore(root);
+  // Articles programmés arrivés à échéance, anciennes programmations en clair, photos privées.
+  try { store.syncSchedule(); } catch (error) { console.error('Synchronisation des articles programmés impossible :', error); }
+  try { store.pruneHistory(); } catch (error) { console.error('Nettoyage des sauvegardes impossible :', error); }
   const token = randomBytes(32).toString('hex');
   const server = http.createServer(async (request, response) => {
     const send = (status, value) => {
@@ -57,6 +60,7 @@ export async function startServer({ root = projectRoot, port = 4899 } = {}) {
           if (url.pathname === '/api/settings') return send(200, store.getSettings());
           if (url.pathname === '/api/history') return send(200, store.history());
           if (url.pathname === '/api/check') return send(200, checkSite(store));
+          if (url.pathname === '/api/schedule') return send(200, store.scheduleStatus());
           throw new UserError('Action introuvable.', 404);
         }
         if (!['POST', 'PUT', 'DELETE'].includes(request.method)) throw new UserError('Méthode refusée.', 405);
@@ -76,6 +80,7 @@ export async function startServer({ root = projectRoot, port = 4899 } = {}) {
         if (url.pathname === '/api/settings' && request.method === 'PUT') return send(200, store.saveSettings(input));
         if (url.pathname === '/api/albums' && request.method === 'PUT') return send(200, store.saveAlbums(input));
         if (url.pathname === '/api/restore' && request.method === 'POST') { store.restore(input.id); return send(200, { ok: true }); }
+        if (url.pathname === '/api/schedule-key' && request.method === 'POST') return send(200, { key: store.scheduleKey() });
         if (url.pathname === '/api/export' && request.method === 'POST') {
           build(store.root);
           const archive = zipSite(store.root);

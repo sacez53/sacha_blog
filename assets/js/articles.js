@@ -8,7 +8,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const list = document.getElementById('all-articles-list');
 
   try {
-    const articles = await fetchArticles();
+    const [articles] = await Promise.all([fetchArticles(), loadImageManifest()]);
 
     // Tri du plus récent au plus ancien
     articles.sort((a, b) => articleTimestamp(b) - articleTimestamp(a));

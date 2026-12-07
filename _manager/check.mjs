@@ -1,3 +1,5 @@
+import { isPublicationDue } from './publication.mjs';
+
 export function checkSite(store) {
   const issues = [];
   const add = (severity, title, detail, slug = '') => issues.push({ severity, title, detail, slug });
@@ -9,10 +11,12 @@ export function checkSite(store) {
   catch (error) { add('error', 'Articles illisibles', error.message); return { issues, published: catalog.length, drafts: 0, externalLinks: 0 }; }
   const published = all.filter(article => article.status === 'published');
   const slugs = new Set(catalog.map(article => article.slug));
-  let externalLinks = 0;
+  let externalLinks = 0, encryptedImages;
+  // Sur GitHub, les photos des articles programmés n’existent qu’en copie chiffrée.
+  const exists = path => store.bytes(path) || (encryptedImages ??= store.scheduledMediaPaths()).has(path);
   const image = (path, label, article, alt) => {
     if (!path) { add('warning', article.title, `${label} manquante.`, article.slug); return; }
-    try { if (!store.bytes(path)) add('error', article.title, `${label} introuvable : ${path}`, article.slug); }
+    try { if (!exists(path)) add('error', article.title, `${label} introuvable : ${path}`, article.slug); }
     catch { add('error', article.title, `${label} inaccessible : ${path}`, article.slug); }
     if (alt !== undefined && !String(alt || '').trim()) add('warning', article.title, `${label} : ajoutez une description pour les lecteurs d’écran.`, article.slug);
   };
@@ -21,7 +25,8 @@ export function checkSite(store) {
   }
   for (const entry of published) {
     const article = store.getArticle(entry.slug);
-    if (!slugs.has(article.slug)) add('error', article.title, 'L’article ne figure pas dans le catalogue.', article.slug);
+    // Un article programmé reste chiffré hors du catalogue jusqu’à son échéance.
+    if (!slugs.has(article.slug) && isPublicationDue(article)) add('error', article.title, 'L’article ne figure pas dans le catalogue.', article.slug);
     if (!String(article.excerpt || '').trim()) add('warning', article.title, 'Ajoutez un résumé pour la liste des articles et le partage.', article.slug);
     image(article.image, 'Image de couverture', article);
     if (!Array.isArray(article.content) || !article.content.length) add('warning', article.title, 'L’article ne contient aucun bloc.', article.slug);
@@ -43,5 +48,9 @@ export function checkSite(store) {
       }
     }
   }
+  try {
+    const { locked } = store.scheduleStatus();
+    if (locked) add('warning', 'Articles programmés illisibles', `${locked} article(s) programmé(s) ne peuvent pas être lus : la clé de publication est absente ou différente.`);
+  } catch (error) { add('warning', 'Articles programmés illisibles', error.message); }
   return { issues, published: published.length, drafts: all.length - published.length, externalLinks };
 }

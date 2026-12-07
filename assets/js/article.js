@@ -28,7 +28,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   try {
-    const article = await fetchJSON(`data/articles/${encodeURIComponent(slug)}.json`);
+    const [article] = await Promise.all([fetchJSON(`data/articles/${encodeURIComponent(slug)}.json`), loadImageManifest()]);
 
     if (!article || typeof article.title !== 'string' || !article.title.trim()) {
       throw new Error('Article invalide.');
@@ -47,7 +47,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Image hero
     const heroEl = document.getElementById('article-hero');
     if (heroEl && article.image) {
-      heroEl.innerHTML = `<img src="${escapeHTML(article.image)}" alt="${escapeHTML(article.title)}">`;
+      heroEl.innerHTML = `<img ${imageAttributes(article.image, 'wide')} alt="" fetchpriority="high">`;
     }
 
     // En-tête : titre + méta

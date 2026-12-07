@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { isPublicationDue } from './publication.mjs';
+import { imageReferenced } from './build.mjs';
+import { readKey, readScheduled, encrypt, decrypt, articleName, mediaName, packMedia, listScheduledMedia, scheduledArticlePattern, ScheduleKeyError, readScheduledMedia } from './schedule.mjs';
 
 export class UserError extends Error {
   constructor(message, status = 400) { super(message); this.status = status; }
@@ -12,7 +14,7 @@ const hash = (bytes) => bytes === null ? null : createHash('sha256').update(byte
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/i;
 const aboutDefaults = {
   aboutTitle: 'À propos de moi', aboutSubtitle: 'Créateur de ce blog',
-  aboutIntro: "Hello, moi c'est sacha GUITTER.\n\nIci vous êtes sur mon blog, je suis passionné par la photohraphie, le web, et la simplicité.\n\nJ'ai créé ce blog pour partager mes découvertes, mes projets, et mes réflexions sur le monde.",
+  aboutIntro: "Hello, moi c'est sacha GUITTER.\n\nIci vous êtes sur mon blog, je suis passionné par la photographie, le web, et la simplicité.\n\nJ'ai créé ce blog pour partager mes découvertes, mes projets, et mes réflexions sur le monde.",
   aboutJourneyTitle: 'Mon parcours',
   aboutJourney: "Je suis photographe amateur depuis plusieurs années, avec une passion particulière pour la photo animalière et la photo portraits\n\nJe suis aussi en 2eme année de BUT MMI (Métier du multimédia et de l'internet) à Laval en mayenne.",
   aboutContactTitle: 'Me contacter', aboutContact: "Vous pouvez me retrouver sur les réseaux sociaux ou m'envoyer un email pour échanger sur divers sujets.",
@@ -69,7 +71,7 @@ export function createStore(root) {
     } finally { fs.rmSync(temporary, { force: true }); }
   }
   function allowed(relative) {
-    return /^data\/(?:articles\/[-a-z0-9]+\.json|articles\.json|site\.json)$/i.test(relative) ||
+    return /^data\/(?:articles\/[-a-z0-9]+\.json|articles\.json|site\.json)$/i.test(relative) || scheduledArticlePattern.test(relative) ||
       relative === `${local}/albums.json` || /^\.blog-manager\/drafts\/[-a-z0-9]+\.json$/i.test(relative) || mediaPattern.test(relative);
   }
   const historyDirectory = file(`${local}/backups`);
@@ -117,6 +119,16 @@ export function createStore(root) {
       atomic(`${local}/backups/${id}/manifest.json`, json({ ...manifest, state: 'rolled-back' }));
       throw error;
     }
+    try { syncPrivacy(); }
+    catch (error) { console.error('Synchronisation des photos privées impossible :', error); }
+  }
+  function currentKey(create = false) {
+    try { return readKey(root, { create }); }
+    catch (error) { if (error instanceof ScheduleKeyError) fail(error.message, 422); throw error; }
+  }
+  function scheduledArticles() {
+    const key = currentKey();
+    return { key, ...readScheduled(root, key) };
   }
   function catalog() {
     const list = read('data/articles.json', []);
@@ -127,15 +139,33 @@ export function createStore(root) {
     if (!slugPattern.test(slug) || slug.length > 100) fail('Adresse de l’article invalide.');
     return status === 'draft' ? `${local}/drafts/${slug}.json` : `data/articles/${slug}.json`;
   }
+  // Un article existe en clair (publié), en brouillon local ou chiffré (programmé).
+  function locations(slug) {
+    const found = [];
+    for (const kind of ['published', 'draft']) {
+      const relative = articleFile(slug, kind), raw = bytes(relative);
+      if (raw) found.push({ file: relative, raw, plaintext: raw, kind });
+    }
+    const key = currentKey();
+    if (key) {
+      const relative = articleName(key, slug), raw = bytes(relative);
+      if (raw) {
+        let plaintext;
+        try { plaintext = decrypt(key, raw); } catch { fail('Cet article programmé ne peut pas être lu avec la clé de publication de cet ordinateur.', 422); }
+        found.push({ file: relative, raw, plaintext, kind: 'scheduled' });
+      }
+    }
+    return found;
+  }
+  function locate(slug) {
+    const found = locations(slug);
+    if (found.length > 1) fail(`Deux versions existent pour ${slug}. Vérifiez les fichiers avant de continuer.`, 409);
+    if (!found.length) fail('Article introuvable.', 404);
+    return found[0];
+  }
   function getArticle(slug) {
-    const publishedFile = articleFile(slug, 'published');
-    const draftFile = articleFile(slug, 'draft');
-    const published = bytes(publishedFile);
-    const draft = bytes(draftFile);
-    if (published && draft) fail(`Deux versions existent pour ${slug}. Vérifiez les fichiers avant de continuer.`, 409);
-    const raw = published || draft;
-    if (!raw) fail('Article introuvable.', 404);
-    return { ...parseJSON(raw, published ? publishedFile : draftFile), slug, status: published ? 'published' : 'draft', revision: hash(raw) };
+    const { file: relative, raw, plaintext, kind } = locate(slug);
+    return { ...parseJSON(plaintext, relative), slug, status: kind === 'draft' ? 'draft' : 'published', revision: hash(raw) };
   }
   function articleNames() {
     const names = new Set();
@@ -143,6 +173,7 @@ export function createStore(root) {
       if (!fs.existsSync(file(folder))) continue;
       for (const item of fs.readdirSync(file(folder))) if (/^[-a-z0-9]+\.json$/i.test(item)) names.add(item.slice(0, -5));
     }
+    for (const { article } of scheduledArticles().articles) names.add(article.slug);
     return [...names];
   }
   function listArticles() {
@@ -213,12 +244,14 @@ export function createStore(root) {
       if (input.revision !== previous.revision) fail('Cet article a été modifié ailleurs. Votre saisie est conservée : rechargez la version enregistrée avant de recommencer.', 409);
     }
     const changes = new Map();
-    const target = articleFile(article.slug, input.status);
-    const other = articleFile(article.slug, input.status === 'draft' ? 'published' : 'draft');
-    changes.set(target, json(article));
-    if (bytes(other)) changes.set(other, null);
+    // Programmé : chiffré, hors du catalogue, jusqu'à son échéance.
+    const kind = input.status === 'draft' ? 'draft' : isPublicationDue(article) ? 'published' : 'scheduled';
+    const key = kind === 'scheduled' ? currentKey(true) : null;
+    const target = kind === 'scheduled' ? articleName(key, article.slug) : articleFile(article.slug, kind);
+    for (const location of locations(article.slug)) if (location.file !== target) changes.set(location.file, null);
+    changes.set(target, kind === 'scheduled' ? encrypt(key, json(article)) : json(article));
     let list = catalog().filter(item => item.slug !== article.slug);
-    if (input.status === 'published') {
+    if (kind === 'published') {
       if (article.featured && isPublicationDue(article)) {
         for (const entry of list.filter(item => (item.featured || item.important) && isPublicationDue(item))) {
           const previous = getArticle(entry.slug);
@@ -240,7 +273,7 @@ export function createStore(root) {
     const article = getArticle(slug);
     if (revision !== article.revision) fail('Cet article a changé depuis son ouverture. Actualisez la liste.', 409);
     commit(`Suppression : ${article.title}`, new Map([
-      [articleFile(slug, article.status), null],
+      [locate(slug).file, null],
       ['data/articles.json', json(catalog().filter(item => item.slug !== slug))]
     ]));
   }
@@ -403,6 +436,84 @@ export function createStore(root) {
     }
     commit(`Suppression de l’image : ${path.basename(relative)}`, changes);
   }
+  function mediaFiles() {
+    const result = [];
+    (function walk(folder) {
+      if (!fs.existsSync(file(folder))) return;
+      for (const entry of fs.readdirSync(file(folder), { withFileTypes: true })) {
+        if (entry.isSymbolicLink()) continue;
+        const relative = `${folder}/${entry.name}`;
+        if (entry.isDirectory()) walk(relative); else if (mediaPattern.test(relative)) result.push(relative);
+      }
+    })('assets/images');
+    return result;
+  }
+  // Photos non publiques : ignorées par Git, et chiffrées si un article programmé en a besoin.
+  function syncPrivacy() {
+    const texts = [...fallbackSources(), bytes('data/site.json')?.toString('utf8') || ''];
+    for (const entry of catalog()) {
+      if (slugPattern.test(entry.slug) && isPublicationDue(entry)) texts.push(bytes(articleFile(entry.slug, 'published'))?.toString('utf8') || '');
+    }
+    const privateImages = mediaFiles().filter(relative => !imageReferenced(relative, texts));
+    const ignore = Buffer.from(['# Généré par le gestionnaire du blog : photos non publiées (brouillons, articles programmés, images inutilisées).',
+      '# Elles ne sont pas envoyées sur GitHub. Ne modifiez pas ce fichier à la main.',
+      ...privateImages.map(relative => `/${relative.slice('assets/images/'.length)}`)].join('\n') + '\n');
+    if (hash(bytes('assets/images/.gitignore')) !== hash(ignore)) atomic('assets/images/.gitignore', ignore);
+    const { key, articles } = scheduledArticles(), desired = new Set();
+    for (const { plaintext } of articles) {
+      const text = plaintext.toString('utf8');
+      for (const relative of privateImages) {
+        if (!imageReferenced(relative, [text])) continue;
+        const value = bytes(relative);
+        if (!value) continue;
+        const name = mediaName(key, relative, hash(value));
+        desired.add(name);
+        if (!bytes(name)) atomic(name, encrypt(key, packMedia(relative, value)));
+      }
+    }
+    for (const name of listScheduledMedia(root)) if (!desired.has(name)) atomic(name, null);
+  }
+  /** Au démarrage : publie en clair les articles arrivés à échéance et chiffre les anciens articles programmés. */
+  function syncSchedule(now = Date.now()) {
+    const published = [];
+    for (const { article, raw } of scheduledArticles().articles) {
+      if (!isPublicationDue(article, now)) continue;
+      try { saveArticle({ ...article, status: 'published', revision: hash(raw) }, article.slug); published.push(article.slug); }
+      catch (error) { console.error(`Publication de ${article.slug} impossible :`, error.message); }
+    }
+    for (const entry of catalog()) {
+      let due = true;
+      try { due = isPublicationDue(entry, now); } catch {}
+      if (due) continue;
+      try { const current = getArticle(entry.slug); saveArticle({ ...current, status: 'published' }, entry.slug); }
+      catch (error) { console.error(`Chiffrement de ${entry.slug} impossible :`, error.message); }
+    }
+    syncPrivacy();
+    return published;
+  }
+  function scheduleStatus() {
+    const { key, articles, locked } = scheduledArticles();
+    return { hasKey: !!key, scheduled: articles.length, locked };
+  }
+  function scheduledMediaPaths() {
+    const key = currentKey();
+    return new Set(readScheduledMedia(root, key).keys());
+  }
+  function scheduleKey() {
+    return currentKey(true).toString('hex');
+  }
+  /** Garde les sauvegardes des 30 derniers jours et au moins les 100 plus récentes. */
+  function pruneHistory(now = Date.now(), { days = 30, keep = 100 } = {}) {
+    const removable = manifests().filter(manifest => manifest.state !== 'pending');
+    let removed = 0;
+    removable.forEach((manifest, index) => {
+      const date = Date.parse(manifest.date);
+      if (index < keep || !Number.isFinite(date) || now - date < days * 86400000) return;
+      fs.rmSync(file(`${local}/backups/${manifest.id}`), { recursive: true, force: true });
+      removed++;
+    });
+    return removed;
+  }
   function history() {
     return manifests().filter(m => m.state === 'complete').map(m => ({ id: m.id, label: m.label, date: m.date,
       files: m.entries.map(e => e.path), canRestore: m.entries.every(e => allowed(e.path) && hash(bytes(e.path)) === e.afterHash) }));
@@ -423,13 +534,17 @@ export function createStore(root) {
     }
     // Une ancienne version d’article doit retrouver ses images avant sa restauration.
     for (const [relative, value] of changes) {
-      if (!value || !relative.endsWith('.json') || relative === 'data/articles.json') continue;
-      const content = JSON.parse(value.toString('utf8'));
+      const encrypted = scheduledArticlePattern.test(relative);
+      if (!value || !(relative.endsWith('.json') || encrypted) || relative === 'data/articles.json') continue;
+      let plaintext = value;
+      if (encrypted) { try { plaintext = decrypt(currentKey(), value); } catch { fail('Cette sauvegarde d’article programmé ne peut pas être lue avec la clé de cet ordinateur.', 422); } }
+      const content = JSON.parse(plaintext.toString('utf8'));
       const images = relative === `${local}/albums.json` ? content.flatMap(album => album.images) :
         [content.image, content.avatar, content.favicon, ...(content.content || []).flatMap(b => [b.src, ...(b.images || []).map(image => image.src)])].filter(Boolean);
       for (const image of images) if (!(changes.has(image) ? changes.get(image) : bytes(image))) fail('Une image de cette sauvegarde manque. Restaurez d’abord l’image correspondante.', 409);
     }
     commit(`Restauration : ${manifest.label}`, changes);
   }
-  return { root, file, bytes, catalog, getArticle, listArticles, saveArticle, deleteArticle, getSettings, saveSettings, listMedia, getAlbums, saveAlbums, uploadMedia, deleteMedia, history, restore };
+  return { root, file, bytes, catalog, getArticle, listArticles, saveArticle, deleteArticle, getSettings, saveSettings, listMedia, getAlbums, saveAlbums, uploadMedia, deleteMedia, history, restore,
+    syncPrivacy, syncSchedule, scheduleStatus, scheduleKey, pruneHistory, scheduledMediaPaths };
 }

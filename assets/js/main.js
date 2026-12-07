@@ -68,6 +68,42 @@ async function fetchText(url) {
   }
 }
 
+/**
+ * Dimensions et versions réduites des photos, produites au déploiement (data/images.json).
+ * Sans ce fichier (aperçu local), les images gardent leur adresse d'origine.
+ */
+let imageManifest = {};
+let imageManifestRequest = null;
+function loadImageManifest() {
+  // Simple fetch : ce fichier facultatif ne mérite pas la solution de secours de fetchJSON.
+  imageManifestRequest ??= Promise.resolve().then(() => fetch('data/images.json')).then((response) => response.ok ? response.json() : {}).then((value) => {
+    if (value && typeof value === 'object' && !Array.isArray(value)) imageManifest = value;
+  }).catch(() => {});
+  return imageManifestRequest;
+}
+
+const imageSizes = {
+  card: '(max-width: 600px) 100vw, 370px',
+  wide: '(max-width: 740px) 100vw, 740px',
+  gallery: '(max-width: 600px) 50vw, 240px'
+};
+
+/** Attributs src, srcset, sizes, width et height d'une photo de la médiathèque. */
+function imageAttributes(src, layout = 'wide') {
+  let result = `src="${escapeHTML(src)}"`;
+  const info = typeof src === 'string' && Object.prototype.hasOwnProperty.call(imageManifest, src) ? imageManifest[src] : null;
+  if (!info || typeof info !== 'object') return result;
+  const size = (value) => Number.isInteger(value) && value > 0;
+  if (size(info.width) && size(info.height)) result += ` width="${info.width}" height="${info.height}"`;
+  const safe = (value) => typeof value === 'string' && /^assets\/images\/[^\s,"'<>]+$/.test(value);
+  const variants = (Array.isArray(info.variants) ? info.variants : []).filter((variant) => variant && safe(variant.src) && size(variant.width));
+  if (variants.length && size(info.width) && safe(src)) {
+    const candidates = [...variants, { src, width: info.width }].map((variant) => `${escapeHTML(variant.src)} ${variant.width}w`).join(', ');
+    result += ` srcset="${candidates}" sizes="${imageSizes[layout] || imageSizes.wide}"`;
+  }
+  return result;
+}
+
 /** Valide le catalogue avant son affichage. */
 function isArticlePublished(article, now = Date.now()) {
   return !article.publishAt || (Number.isFinite(Date.parse(article.publishAt)) && Date.parse(article.publishAt) <= Number(now));
@@ -138,13 +174,12 @@ function renderArticleCard(article) {
   const title = escapeHTML(article.title);
   const author = escapeHTML(article.author);
   const excerpt = escapeHTML(article.excerpt);
-  const image = escapeHTML(article.image);
   const slug = encodeURIComponent(article.slug);
 
   return `
     <li class="article-card" role="listitem">
       ${article.image ? `<a href="article.html?slug=${slug}" aria-hidden="true" tabindex="-1">
-        <img src="${image}" alt="" loading="lazy">
+        <img ${imageAttributes(article.image, 'card')} alt="" loading="lazy" decoding="async">
       </a>` : ''}
       <div class="article-card-body">
         ${article.category ? `<p class="article-category">${escapeHTML(article.category)}</p>` : ''}
@@ -165,15 +200,14 @@ function renderFeaturedItem(article) {
   const title = escapeHTML(article.title);
   const author = escapeHTML(article.author);
   const excerpt = escapeHTML(article.excerpt);
-  const image = escapeHTML(article.image);
   const slug = encodeURIComponent(article.slug);
 
   return `
     <li class="featured-item" role="listitem">
       ${article.image ? `<a href="article.html?slug=${slug}" aria-hidden="true" tabindex="-1">
-        <img src="${image}" alt="" loading="lazy">
+        <img ${imageAttributes(article.image, 'wide')} alt="" decoding="async">
       </a>` : ''}
-      <h2><a href="article.html?slug=${slug}">${title}</a></h2>
+      <h3><a href="article.html?slug=${slug}">${title}</a></h3>
       <p class="meta">${author} · ${renderDate(article.date)}</p>
       <p class="excerpt">${excerpt}</p>
     </li>
@@ -204,10 +238,9 @@ function renderContentBlocks(blocks) {
 
         case 'image': {
           const alt = escapeHTML(block.alt || '');
-          const src = escapeHTML(block.src || '');
           const caption = block.caption ? `<figcaption>${escapeHTML(block.caption)}</figcaption>` : '';
           return `<figure>
-            <img src="${src}" alt="${alt}" loading="lazy">
+            <img ${imageAttributes(block.src || '', 'wide')} alt="${alt}" loading="lazy" decoding="async">
             ${caption}
           </figure>`;
         }
@@ -217,7 +250,7 @@ function renderContentBlocks(blocks) {
           return `<div class="photo-gallery">${images.filter(image => image && typeof image.src === 'string' && image.src).map(image => {
             const src = escapeHTML(image.src), alt = escapeHTML(image.alt || '');
             const caption = image.caption ? `<figcaption>${escapeHTML(image.caption)}</figcaption>` : '';
-            return `<figure><a href="${src}" target="_blank" rel="noopener noreferrer" aria-label="${alt ? `Agrandir : ${alt}` : 'Agrandir la photo'}"><img src="${src}" alt="${alt}" loading="lazy"></a>${caption}</figure>`;
+            return `<figure><a href="${src}" target="_blank" rel="noopener noreferrer" aria-label="${alt ? `Agrandir : ${alt}` : 'Agrandir la photo'} (nouvel onglet)"><img ${imageAttributes(image.src, 'gallery')} alt="${alt}" loading="lazy" decoding="async"></a>${caption}</figure>`;
           }).join('')}</div>`;
         }
 
@@ -267,7 +300,7 @@ async function applySiteSettings() {
     const setText = (selector, value) => {
       if (typeof value === 'string') document.querySelectorAll(selector).forEach(element => { element.textContent = value; });
     };
-    setText('.site-title a', settings.title);
+    setText('.site-title a, [data-site-heading]', settings.title);
     setText('.id-card-title strong, [data-site-author]', settings.author);
     setText('.id-card-title span', settings.role);
     setText('.id-card-body > p', settings.bio);

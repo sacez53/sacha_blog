@@ -37,6 +37,9 @@ jobs:
       - name: Check whether a deployment is needed
         id: decision
         run: node _manager/needs-deploy.mjs
+        env:
+          # Clé des articles programmés chiffrés (voir README).
+          BLOG_SCHEDULE_KEY: ${{ secrets.BLOG_SCHEDULE_KEY }}
 
   deploy:
     needs: decide
@@ -60,8 +63,12 @@ jobs:
         run: npm test
       - name: Check published content
         run: npm run check-site
+        env:
+          BLOG_SCHEDULE_KEY: ${{ secrets.BLOG_SCHEDULE_KEY }}
       - name: Prepare public files
         run: npm run build
+        env:
+          BLOG_SCHEDULE_KEY: ${{ secrets.BLOG_SCHEDULE_KEY }}
       - name: Install image optimizer
         run: npm install --no-save --no-package-lock --ignore-scripts sharp@0.35.5
       - name: Optimize published images

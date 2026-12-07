@@ -10,7 +10,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const recentList = document.getElementById('recent-list');
 
   try {
-    const articles = await fetchArticles();
+    const [articles] = await Promise.all([fetchArticles(), loadImageManifest()]);
 
     // --- 1 seul article mis en avant (le plus important ou le premier featured) ---
     const featured = articles

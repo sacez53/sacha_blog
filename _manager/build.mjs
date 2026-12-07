@@ -2,44 +2,86 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isPublicationDue } from './publication.mjs';
+import { readKey, readScheduled, readScheduledMedia } from './schedule.mjs';
 
 export const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const publicPages = ['index.html', 'articles.html', 'article.html', 'a-propos.html'];
+const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/i;
+const parse = bytes => JSON.parse(bytes.toString('utf8').replace(/^﻿/, ''));
 
-export function publishedCatalog(root, now = Date.now()) {
-  const catalog = JSON.parse(fs.readFileSync(path.join(root, 'data/articles.json'), 'utf8').replace(/^\uFEFF/, ''));
-  const due = catalog.filter(article => {
-    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(article.slug)) throw new Error('Adresse invalide dans le catalogue.');
-    const content = JSON.parse(fs.readFileSync(path.join(root, `data/articles/${article.slug}.json`), 'utf8').replace(/^\uFEFF/, ''));
-    return isPublicationDue(article, now) && isPublicationDue(content, now);
-  });
-  const featured = due.filter(article => article.featured || article.important).sort((a,b) => (Date.parse(b.publishAt || b.date) || 0) - (Date.parse(a.publishAt || a.date) || 0))[0];
-  return due.map(article => featured ? { ...article, featured: article.slug === featured.slug, important: article.slug === featured.slug } : article);
+/** Une image est publique seulement si un fichier public la cite. */
+export function imageReferenced(relative, texts) {
+  const variants = [...new Set([relative, encodeURI(relative)])];
+  return texts.some(text => variants.some(variant => text.includes(variant)));
 }
 
-export function publicFiles(root, now = Date.now()) {
-  const files = [...publicPages, 'data/articles.json', 'data/site.json'];
-  const catalog = publishedCatalog(root, now);
+// Articles publics à cette date : catalogue en clair et articles programmés arrivés à échéance.
+function publicContent(root, now) {
+  const catalog = parse(fs.readFileSync(path.join(root, 'data/articles.json')));
+  const entries = [], articles = new Map();
   for (const article of catalog) {
-    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(article.slug)) throw new Error('Adresse invalide dans le catalogue.');
-    files.push(`data/articles/${article.slug}.json`);
+    if (!slugPattern.test(article.slug)) throw new Error('Adresse invalide dans le catalogue.');
+    const raw = fs.readFileSync(path.join(root, `data/articles/${article.slug}.json`));
+    if (isPublicationDue(article, now) && isPublicationDue(parse(raw), now)) { entries.push(article); articles.set(article.slug, raw); }
   }
+  const key = readKey(root);
+  const { articles: scheduled, locked } = readScheduled(root, key);
+  if (locked) console.warn(`::warning::${locked} article(s) programmé(s) illisible(s). Ajoutez le secret BLOG_SCHEDULE_KEY dans GitHub (Settings › Secrets and variables › Actions).`);
+  for (const { article, plaintext } of scheduled) {
+    if (articles.has(article.slug) || !isPublicationDue(article, now)) continue;
+    const { content, ...entry } = article;
+    entries.push(entry); articles.set(article.slug, plaintext);
+  }
+  entries.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const featured = entries.filter(article => article.featured || article.important).sort((a,b) => (Date.parse(b.publishAt || b.date) || 0) - (Date.parse(a.publishAt || a.date) || 0))[0];
+  return {
+    catalog: entries.map(article => featured ? { ...article, featured: article.slug === featured.slug, important: article.slug === featured.slug } : article),
+    articles, key, hasScheduled: scheduled.some(({ article }) => isPublicationDue(article, now))
+  };
+}
+
+export function publishedCatalog(root, now = Date.now()) {
+  return publicContent(root, now).catalog;
+}
+
+function collect(root, now) {
+  const { catalog, articles, key, hasScheduled } = publicContent(root, now);
+  const read = relative => fs.readFileSync(path.join(root, relative));
+  const files = publicPages.map(page => [page, read(page)]);
+  files.push(['data/articles.json', Buffer.from(JSON.stringify(catalog, null, 2) + '\n')], ['data/site.json', read('data/site.json')]);
+  for (const article of catalog) files.push([`data/articles/${article.slug}.json`, articles.get(article.slug)]);
+  const walked = [];
   function walk(relative) {
     for (const entry of fs.readdirSync(path.join(root, relative), { withFileTypes: true })) {
       if (entry.isSymbolicLink()) throw new Error('Un lien vers un autre dossier ne peut pas être exporté.');
+      if (entry.name.startsWith('.') || entry.name.endsWith('.tmp')) continue;
       if (entry.isDirectory()) walk(`${relative}/${entry.name}`);
-      else if (!entry.name.endsWith('.tmp')) files.push(`${relative}/${entry.name}`);
+      else walked.push(`${relative}/${entry.name}`);
     }
   }
   walk('assets');
   walk('components');
-  return [...new Set(files)];
+  const isImage = relative => relative.startsWith('assets/images/');
+  const texts = [...files, ...walked.filter(relative => !isImage(relative) && /\.(?:html|css|js|json)$/i.test(relative)).map(relative => [relative, read(relative)])]
+    .map(([, bytes]) => bytes.toString('utf8'));
+  // Les photos inutilisées ou réservées aux brouillons ne sont pas mises en ligne.
+  for (const relative of walked) if (!isImage(relative) || imageReferenced(relative, texts)) files.push([relative, read(relative)]);
+  if (hasScheduled) {
+    const present = new Set(walked);
+    for (const [relative, bytes] of readScheduledMedia(root, key)) {
+      if (!present.has(relative) && /^assets\/images\/[^?#]+$/.test(relative) && !relative.split('/').includes('..') && imageReferenced(relative, texts)) files.push([relative, bytes]);
+    }
+  }
+  return { catalog, files };
+}
+
+export function publicFiles(root, now = Date.now()) {
+  return collect(root, now).files.map(([relative]) => relative);
 }
 
 const html = value => String(value || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function siteFiles(root, now = Date.now()) {
-  const catalog = publishedCatalog(root, now);
-  const files = publicFiles(root, now).map(relative => [relative, relative === 'data/articles.json' ? Buffer.from(JSON.stringify(catalog, null, 2) + '\n') : fs.readFileSync(path.join(root, relative))]);
+  const { catalog, files } = collect(root, now);
   const template = fs.readFileSync(path.join(root, 'article.html'), 'utf8');
   if (!/<head(?:\s[^>]*)?>/i.test(template)) throw new Error('La page article.html ne contient pas de balise head.');
   const settings = JSON.parse(fs.readFileSync(path.join(root, 'data/site.json'), 'utf8').replace(/^\uFEFF/, ''));

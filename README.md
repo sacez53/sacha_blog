@@ -23,7 +23,9 @@ Les flèches déplacent les blocs. Vous pouvez aussi les dupliquer ou les suppri
 
 « Publication à partir du » règle la date et l’heure de mise en ligne. Le fuseau de votre ordinateur est indiqué sous le champ ; l’heure est enregistrée avec son fuseau pour que GitHub et les visiteurs utilisent le même instant. Laissez le champ vide pour publier au prochain déploiement. Pour programmer, choisissez « Dans le blog », renseignez la date puis enregistrez. Le filtre « Programmés » retrouve les articles en attente.
 
-Avant l’échéance, l’export exclut l’article du catalogue public et ne contient ni son fichier JSON ni sa page de partage. Les brouillons restent exclus même après leur date. Les photos de la médiathèque restent incluses dans l’export. Dans un dépôt GitHub public, les fichiers sources restent consultables dans le dépôt.
+Avant l’échéance, un article programmé est chiffré dans `data/scheduled/`, avec les photos qu’il est seul à utiliser. Le dépôt GitHub public ne montre ni son titre, ni son texte, ni son adresse. L’export exclut l’article du catalogue public et ne contient ni son fichier JSON ni sa page de partage. Les brouillons restent exclus même après leur date. À l’échéance, GitHub déchiffre l’article pour le publier ; au lancement suivant, le gestionnaire l’enregistre en clair.
+
+Le chiffrement utilise une clé créée sur cet ordinateur (`.blog-manager/schedule.key`). Ajoutez-la une fois dans GitHub : « Le blog » › « Publication programmée » › « Créer la clé » ou « Afficher la clé », puis dans le dépôt GitHub, Settings › Secrets and variables › Actions › New repository secret, nom `BLOG_SCHEDULE_KEY`. Gardez une copie de cette clé dans un gestionnaire de mots de passe : sans elle, les articles programmés ne peuvent plus être ouverts. Si le secret manque, GitHub n’affiche qu’un avertissement et ne publie pas ces articles.
 
 La saisie d’un article est également conservée dans ce navigateur. Après une fermeture ou une coupure, rouvrez le même article pour la reprendre. Cette copie n’est pas un enregistrement dans le blog. Les réglages du site doivent être enregistrés avant de quitter leur page.
 
@@ -71,7 +73,7 @@ Dans le carrousel, « Dégradé du fond » propose quatre palettes : bleu et lav
 
 ## Récupérer une version précédente
 
-Chaque opération conserve les fichiers précédents dans `.blog-manager/backups/`. L’écran « Sauvegardes » permet d’annuler une opération. Si ses fichiers ont changé depuis, annulez d’abord les opérations plus récentes qui les concernent. Une restauration est elle-même sauvegardée. Ne supprimez pas ce dossier si vous souhaitez garder cet historique.
+Chaque opération conserve les fichiers précédents dans `.blog-manager/backups/`. Au lancement, le gestionnaire supprime les sauvegardes de plus de 30 jours au-delà des 100 plus récentes. L’écran « Sauvegardes » permet d’annuler une opération. Si ses fichiers ont changé depuis, annulez d’abord les opérations plus récentes qui les concernent. Une restauration est elle-même sauvegardée. Ne supprimez pas ce dossier si vous souhaitez garder cet historique.
 
 Les modifications effectuées depuis plusieurs onglets sont vérifiées avant chaque enregistrement pour éviter d’écraser une version plus récente. En cas de coupure pendant une écriture, le prochain lancement rétablit l’état précédent.
 
@@ -83,9 +85,11 @@ Le gestionnaire modifie ce dossier sur votre ordinateur. Il n’envoie rien auto
 
 Le workflow GitHub Pages exécute les tests et prépare `dist/` avant le déploiement, lors d’un push sur `main`. Il demande aussi un passage planifié toutes les 15 minutes et ne déploie que si un article est arrivé à échéance. Le fichier du workflow et les articles programmés doivent avoir été envoyés sur la branche par défaut de GitHub. L’ordinateur n’a ensuite pas besoin de rester allumé.
 
-Sur GitHub Pages, les images sont réduites à 2048 pixels (640 pour le portrait) et leurs métadonnées sont retirées. Les originaux du dossier `assets/images/` ne sont pas modifiés, mais restent téléchargeables dans un dépôt public. L’archive ZIP du gestionnaire contient aussi les originaux.
+Sur GitHub Pages, les images sont réduites à 2048 pixels (640 pour le portrait) et leurs métadonnées sont toujours retirées. Des versions de 480, 960 et 1600 pixels sont créées dans `assets/images/@tailles/`, et `data/images.json` donne leurs dimensions : chaque écran charge la taille utile et la page ne saute pas pendant le chargement. Les originaux du dossier `assets/images/` ne sont pas modifiés, mais restent téléchargeables dans un dépôt public. L’archive ZIP du gestionnaire contient aussi les originaux.
 
-GitHub Actions retarde souvent les passages planifiés, parfois de plusieurs heures : prévoyez une marge pour une publication à heure précise, ou lancez le workflow à la main depuis l’onglet Actions. Dans un dépôt public, GitHub désactive les tâches planifiées après 60 jours sans activité ; réactivez alors le workflow dans l’onglet Actions. Un export téléchargé puis déposé manuellement chez un hébergeur ne se reconstruit pas seul : il faut le refaire après l’échéance. Les images de la médiathèque font partie des assets exportés, même si elles ne sont pas utilisées dans un article.
+Seules les photos utilisées par une page publique sont exportées. Les photos inutilisées, réservées aux brouillons ou aux articles programmés sont listées par le gestionnaire dans `assets/images/.gitignore` : elles ne sont pas envoyées sur GitHub. Une photo déjà envoyée auparavant reste dans l’historique du dépôt.
+
+GitHub Actions retarde souvent les passages planifiés, parfois de plusieurs heures : prévoyez une marge pour une publication à heure précise, ou lancez le workflow à la main depuis l’onglet Actions. Dans un dépôt public, GitHub désactive les tâches planifiées après 60 jours sans activité ; réactivez alors le workflow dans l’onglet Actions. Un export téléchargé puis déposé manuellement chez un hébergeur ne se reconstruit pas seul : il faut le refaire après l’échéance.
 
 ## Commandes de maintenance
 

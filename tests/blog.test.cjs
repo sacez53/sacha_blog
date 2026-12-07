@@ -201,14 +201,14 @@ test('un article sans couverture n’affiche pas d’image cassée', () => {
 });
 test('une page de partage charge l’article associé sans paramètre', async () => {
   const main = element(), article = element(), header = element(), hero = element();
-  let requested;
+  const requested = [];
   const data = { title:'Mon article', author:'Auteur', date:'2026-11-13', content:[{type:'paragraph',text:'Texte'}] };
   const { context:c, events, run } = setup({ 'main-content':main,'article-content':article,'article-header':header,'article-hero':hero }, async url => {
-    requested = url; return {ok:true,json:async () => data};
+    requested.push(url); return {ok:true,json:async () => data};
   });
   c.window.location.pathname = '/sachaphoto_blog/partage/mon-article/';
   run('article.js'); await events.DOMContentLoaded[1]();
-  assert.equal(requested,'data/articles/mon-article.json');
+  assert.equal(requested[0],'data/articles/mon-article.json');
   assert.ok(article.innerHTML.includes('Texte'));
 });
 test('les galeries affichent les images et échappent les descriptions', () => {
@@ -224,4 +224,22 @@ test('les articles liés sont classés par pertinence et excluent les autres suj
   const article = {slug:'courant',category:'Nature',tags:['Forêt']};
   const related = c.selectRelatedArticles(article,[article,{slug:'cat',category:'nature',date:'2026-01-01'},{slug:'tag',tags:['forêt'],date:'2026-02-01'},{slug:'autre',category:'Portrait'}]);
   assert.deepEqual(Array.from(related, x => x.slug),['cat','tag']);
+});
+
+test('les photos utilisent les versions réduites et les dimensions du déploiement', async () => {
+  const manifest = { 'assets/images/a.jpg': { width: 2048, height: 1365, variants: [{ src: 'assets/images/@tailles/a-480w.jpg', width: 480 }, { src: 'javascript:alert(1)', width: 960 }] } };
+  const { context: c } = setup({}, async (url) => ({ ok: url === 'data/images.json', status: 200, json: async () => manifest }));
+  assert.equal(c.imageAttributes('assets/images/a.jpg'), 'src="assets/images/a.jpg"');
+  await c.loadImageManifest();
+  const html = c.renderArticleCard({ slug: 'x', title: 'T', author: 'A', date: '2026-01-01', image: 'assets/images/a.jpg' });
+  assert.match(html, /width="2048" height="1365"/);
+  assert.match(html, /srcset="assets\/images\/@tailles\/a-480w\.jpg 480w, assets\/images\/a\.jpg 2048w" sizes="\(max-width: 600px\) 100vw, 370px"/);
+  assert.ok(!html.includes('javascript'));
+  assert.equal(c.imageAttributes('assets/images/inconnue.jpg'), 'src="assets/images/inconnue.jpg"');
+  assert.equal(c.imageAttributes('"><script>'), 'src="&quot;&gt;&lt;script&gt;"');
+});
+test('sans fichier de dimensions, les images gardent leur adresse', async () => {
+  const { context: c } = setup();
+  await c.loadImageManifest();
+  assert.match(c.renderContentBlocks([{ type: 'image', src: 'assets/images/a.jpg', alt: 'Photo' }]), /<img src="assets\/images\/a\.jpg" alt="Photo"/);
 });
