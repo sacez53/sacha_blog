@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
-import { isPublicationDue } from './publication.mjs';
+import { isPublicationDue, readingMinutes } from './publication.mjs';
 import { imageReferenced } from './build.mjs';
 import { readKey, readScheduled, encrypt, decrypt, articleName, mediaName, packMedia, listScheduledMedia, scheduledArticlePattern, ScheduleKeyError, readScheduledMedia } from './schedule.mjs';
 
@@ -262,7 +262,7 @@ export function createStore(root) {
         list = list.map(item => isPublicationDue(item) ? ({ ...item, featured: false, important: false }) : item);
       }
       const { content, ...entry } = article;
-      list.push(entry);
+      list.push({ ...entry, readingMinutes: readingMinutes(content) });
     }
     list.sort((a, b) => String(b.date).localeCompare(String(a.date)));
     changes.set('data/articles.json', json(list));

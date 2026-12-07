@@ -243,3 +243,37 @@ test('sans fichier de dimensions, les images gardent leur adresse', async () => 
   await c.loadImageManifest();
   assert.match(c.renderContentBlocks([{ type: 'image', src: 'assets/images/a.jpg', alt: 'Photo' }]), /<img src="assets\/images\/a\.jpg" alt="Photo"/);
 });
+
+test('la recherche ignore les accents et exige tous les mots', () => {
+  const { context: c, run } = setup();
+  run('articles.js');
+  const article = { title: 'Prise de parole pour le vivant', excerpt: 'Documentaire', category: 'Écologie', tags: ['forêt'], author: 'Sacha' };
+  assert.equal(c.matchesSearch(article, 'ECOLOGIE foret'), true);
+  assert.equal(c.matchesSearch(article, 'vivant mer'), false);
+  assert.equal(c.matchesSearch(article, '   '), true);
+});
+test('la pagination reste dans les limites et abrège les longues listes', () => {
+  const { context: c, run } = setup();
+  run('articles.js');
+  const items = Array.from({ length: 20 }, (_, i) => i);
+  assert.deepEqual([...c.paginate(items, 3).items], [18, 19]);
+  assert.equal(c.paginate(items, 99).page, 3);
+  assert.equal(c.paginate(items, 'abc').page, 1);
+  assert.equal(c.paginate([], 1).pages, 1);
+  assert.deepEqual([...c.pageNumbers(5, 10)], [1, '…', 4, 5, 6, '…', 10]);
+  assert.deepEqual([...c.pageNumbers(1, 2)], [1, 2]);
+});
+test('temps de lecture et liens vers les articles voisins', () => {
+  const { context: c } = setup();
+  assert.equal(c.readingMinutes([{ type: 'paragraph', text: 'mot '.repeat(221) }, { type: 'image', src: 'x' }]), 2);
+  assert.equal(c.readingMinutes([]), 1);
+  assert.equal(c.readingMinutes([{ type: 'paragraph', text: '[un lien](https://exemple.fr) **gras**' }]), 1);
+  assert.match(c.renderArticleCard({ slug: 'a', title: 'A', author: 'S', date: '2026-01-01', readingMinutes: 4 }), /4 min de lecture/);
+  const list = [{ slug: 'ancien', title: 'Ancien', date: '2026-01-01' }, { slug: 'milieu', title: 'Milieu <b>', date: '2026-02-01' }, { slug: 'recent', title: 'Récent', date: '2026-03-01' }];
+  const html = c.renderArticleNavigation({ slug: 'milieu' }, list);
+  assert.match(html, /href="article\.html\?slug=ancien" rel="prev"/);
+  assert.match(html, /href="article\.html\?slug=recent" rel="next"/);
+  assert.doesNotMatch(c.renderArticleNavigation({ slug: 'recent' }, list), /rel="next"/);
+  assert.match(c.renderArticleNavigation({ slug: 'ancien' }, list), /Milieu &lt;b&gt;/);
+  assert.equal(c.renderArticleNavigation({ slug: 'absent' }, list), '');
+});

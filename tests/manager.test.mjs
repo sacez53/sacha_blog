@@ -17,7 +17,7 @@ function fixture(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sachaphoto-test-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const write = (name, value) => { fs.mkdirSync(path.dirname(path.join(root,name)), { recursive:true }); fs.writeFileSync(path.join(root,name),value); };
-  for (const page of ['index.html','article.html','articles.html','a-propos.html']) write(page,'<!doctype html><html lang="fr"><title>Test</title></html>');
+  for (const page of ['index.html','article.html','articles.html','a-propos.html','404.html']) write(page,'<!doctype html><html lang="fr"><title>Test</title></html>');
   write('article.html','<!doctype html><html lang="fr"><head><title>Test</title><meta name="description" content="Test"></head><body>Article</body></html>');
   write('components/header.html','<header>Test</header>'); write('components/footer.html','<footer>Test</footer>');
   write('assets/css/style.css','body { color: black; }');
@@ -581,4 +581,39 @@ test('l’optimisation retire les métadonnées et crée les versions réduites'
   assert.equal(fs.readFileSync(path.join(directory, 'assets/images/reportage/photo.jpg'), 'utf8'), 'web 2048');
   assert.ok(fs.existsSync(path.join(directory, 'assets/images/@tailles/reportage/photo-480w.jpg')));
   assert.equal(manifest['assets/images/icone.svg'], undefined);
+});
+test('« Mettre en ligne » enregistre les fichiers puis les envoie sur le dépôt distant', async t => {
+  const { execFileSync } = await import('node:child_process');
+  const { publish, publishStatus } = await import('../_manager/publish.mjs');
+  const { root, store } = fixture(t);
+  const remote = fs.mkdtempSync(path.join(os.tmpdir(), 'sachaphoto-remote-'));
+  t.after(() => fs.rmSync(remote, { recursive: true, force: true }));
+  const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } });
+  git(remote, 'init', '--quiet', '--bare', '--initial-branch=main');
+  git(root, 'init', '--quiet', '--initial-branch=main');
+  git(root, 'config', 'user.name', 'Test'); git(root, 'config', 'user.email', 'test@example.invalid'); git(root, 'config', 'core.autocrlf', 'false');
+  fs.writeFileSync(path.join(root, '.gitignore'), '.blog-manager/\ndist/\n');
+  git(root, 'add', '-A'); git(root, 'commit', '--quiet', '-m', 'Départ');
+  git(root, 'remote', 'add', 'origin', remote); git(root, 'push', '--quiet', '-u', 'origin', 'main');
+  assert.equal((await publish(root, {})).published, false);
+  store.saveArticle(article({ slug: 'en-ligne', status: 'published' }));
+  store.saveArticle(article({ slug: 'brouillon-local' }));
+  const status = await publishStatus(root);
+  assert.equal(status.branch, 'main');
+  assert.ok(status.changes.some(change => change.label === 'Article « en-ligne »'));
+  assert.ok(!status.changes.some(change => change.path.includes('.blog-manager')));
+  await assert.rejects(publish(root, { checkSite: () => ({ issues: [{ severity: 'error' }] }) }), /erreur/);
+  const result = await publish(root, { message: 'Nouvel article', checkSite: () => checkSite(store) });
+  assert.equal(result.published, true); assert.equal(result.deploys, true);
+  assert.equal(git(remote, 'log', '-1', '--format=%s', 'main').trim(), 'Nouvel article');
+  assert.match(git(remote, 'show', '--stat', 'main'), /data\/articles\/en-ligne\.json/);
+  assert.equal((await publishStatus(root)).changes.length, 0);
+});
+test('la page 404 est exportée avec une base vers la racine du blog', t => {
+  const { store, root, write } = fixture(t);
+  write('404.html', '<!doctype html><html lang="fr"><head><title>Introuvable</title></head><body></body></html>');
+  store.saveArticle(article({ slug: 'public', status: 'published' }));
+  build(root);
+  assert.match(fs.readFileSync(path.join(root, 'dist/404.html'), 'utf8'), /<base href="\/sachaphoto_blog\/">/);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'dist/data/articles.json')))[0].readingMinutes, 1);
 });

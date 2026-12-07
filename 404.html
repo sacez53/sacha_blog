@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Cette page n'existe pas ou a été déplacée.">
+  <meta name="robots" content="noindex">
+  <title>Page introuvable — Blog</title>
+  <link rel="icon" href="./assets/images/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./assets/css/style.css">
+</head>
+<body>
+
+  <a href="#main-content" class="skip-link">Aller au contenu</a>
+
+  <header class="site-header"></header>
+
+  <main class="container not-found" id="main-content">
+
+    <section class="not-found-intro" aria-labelledby="not-found-heading">
+      <p class="not-found-code" aria-hidden="true">404</p>
+      <h1 id="not-found-heading">Cette page est introuvable</h1>
+      <p>L’adresse a peut-être changé, ou la page a été retirée. Vous pouvez chercher un article ou revenir à l’accueil.</p>
+      <form class="not-found-search" action="articles.html" method="get" role="search" aria-label="Rechercher un article">
+        <label for="not-found-query">Rechercher un article</label>
+        <div class="not-found-field">
+          <input type="search" id="not-found-query" name="q" autocomplete="off" placeholder="Titre, sujet, mot-clé…">
+          <button type="submit" class="btn-contact">Rechercher</button>
+        </div>
+      </form>
+      <p class="not-found-links"><a href="index.html">← Retour à l’accueil</a> · <a href="articles.html">Tous les articles</a></p>
+    </section>
+
+    <section class="not-found-latest" id="not-found-latest" aria-labelledby="not-found-latest-heading" hidden>
+      <h2 class="section-title" id="not-found-latest-heading">Derniers articles</h2>
+      <ul class="articles-grid articles-grid--three" id="not-found-list" role="list"></ul>
+    </section>
+
+  </main>
+
+  <footer class="site-footer"></footer>
+
+  <script src="assets/js/main.js"></script>
+  <script src="assets/js/not-found.js"></script>
+
+</body>
+</html>

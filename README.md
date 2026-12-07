@@ -15,7 +15,7 @@ Dans « Articles », choisissez « Nouvel article » ou « Modifier ». Renseign
 - Image : choix dans la médiathèque, description et légende.
 - Liste à puces ou numérotée, avec un élément par ligne.
 - Citation avec un nom d’auteur facultatif.
-- Galerie photo : ajoutez des images de la médiathèque, puis réglez leur ordre, leur description et leur légende. Un clic sur une photo ouvre le fichier en grand.
+- Galerie photo : ajoutez des images de la médiathèque, puis réglez leur ordre, leur description et leur légende. Sur le blog, un clic sur une photo l’ouvre dans une visionneuse plein écran : flèches, touches ← → et glissement du doigt pour passer d’une photo à l’autre, Échap pour fermer.
 
 Les flèches déplacent les blocs. Vous pouvez aussi les dupliquer ou les supprimer. « Aperçu » montre le résultat avec le style du blog, sur ordinateur ou mobile. Les marques de gras, d’italique et de lien restent visibles pendant la saisie ; elles sont mises en forme dans l’aperçu et dans l’article.
 
@@ -51,6 +51,10 @@ Dans « Le blog », la section « Page À propos » permet aussi de modifier le 
 
 Dans chaque article, renseignez une catégorie et des mots-clés séparés par des virgules. Les visiteurs peuvent filtrer la page des articles avec ces champs. Les articles existants restent visibles même sans classement.
 
+Sur la page « Articles », le champ « Rechercher » trouve les articles par titre, résumé, catégorie, mot-clé ou auteur, sans tenir compte des accents. Les résultats sont affichés par pages de 9 ; l’adresse garde la recherche et la page, pour la partager ou revenir en arrière. Chaque article indique son temps de lecture (220 mots par minute) et propose des liens vers l’article précédent et le suivant.
+
+Une adresse inexistante affiche une page « Page introuvable » avec une recherche et les trois derniers articles. Pour la modifier, éditez `404.html`.
+
 La page d’un article propose jusqu’à trois articles liés, choisis parmi les articles publiés qui partagent sa catégorie ou ses mots-clés. Si aucun article ne correspond, la section reste masquée.
 
 « Vérifier le site » contrôle les articles enregistrés avant la mise en ligne. Le rapport signale les fichiers d’image manquants, les descriptions et résumés absents, ainsi que les liens internes vers des articles absents. Les liens externes sont comptés mais ne sont pas vérifiés. La même vérification s’affiche avant l’export ; les brouillons ne sont pas inclus dans le contrôle des articles publiés.
@@ -79,7 +83,9 @@ Les modifications effectuées depuis plusieurs onglets sont vérifiées avant ch
 
 ## Mettre le blog en ligne
 
-Le gestionnaire modifie ce dossier sur votre ordinateur. Il n’envoie rien automatiquement sur Internet.
+Le gestionnaire modifie ce dossier sur votre ordinateur. Il n’envoie rien sur Internet sans votre accord.
+
+Le bouton « Mettre en ligne », en haut de l’atelier, liste les fichiers modifiés, vérifie le site, les enregistre dans Git puis les envoie sur GitHub. Le site est mis à jour quelques minutes plus tard. Une description facultative sert de titre à l’enregistrement. Les brouillons, les sauvegardes et les photos non publiées restent sur l’ordinateur. Il faut que Git soit installé et que l’ordinateur soit connecté à GitHub (par exemple avec GitHub Desktop) ; si GitHub contient des modifications faites ailleurs, récupérez-les d’abord (git pull). Seule la branche main met le site à jour.
 
 « Exporter le site » télécharge une archive `sachaphoto-blog.zip` et prépare le dossier `dist/`. L’export contient les pages publiques, les articles présents dans le blog et les assets. Il exclut le gestionnaire, les brouillons et les sauvegardes. Vous pouvez envoyer les fichiers de l’archive à votre hébergeur.
 

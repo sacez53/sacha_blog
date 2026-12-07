@@ -55,7 +55,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (headerEl) {
       headerEl.innerHTML = `
         <h1>${escapeHTML(article.title)}</h1>
-        <p class="meta">${escapeHTML(article.author)} · ${renderDate(article.date)}</p>
+        <p class="meta">${escapeHTML(article.author)} · ${renderDate(article.date)}${renderReadingTime(readingMinutes(article.content))}</p>
       `;
     }
 
@@ -71,10 +71,14 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const relatedSection = document.getElementById('related-articles');
     const relatedList = document.getElementById('related-list');
-    if (relatedSection && relatedList) {
+    const navigation = document.getElementById('article-nav');
+    if ((relatedSection && relatedList) || navigation) {
       try {
-        const related = selectRelatedArticles(article, await fetchArticles());
-        if (related.length) { relatedList.innerHTML = related.map(renderArticleCard).join(''); relatedSection.hidden = false; }
+        const articles = await fetchArticles();
+        const related = selectRelatedArticles(article, articles);
+        if (relatedSection && relatedList && related.length) { relatedList.innerHTML = related.map(renderArticleCard).join(''); relatedSection.hidden = false; }
+        const links = renderArticleNavigation({ ...article, slug }, articles);
+        if (navigation && links) { navigation.innerHTML = links; navigation.hidden = false; }
       } catch (error) { console.error('Articles liés indisponibles :', error); }
     }
 

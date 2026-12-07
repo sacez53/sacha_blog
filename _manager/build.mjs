@@ -1,11 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { isPublicationDue } from './publication.mjs';
+import { isPublicationDue, readingMinutes } from './publication.mjs';
 import { readKey, readScheduled, readScheduledMedia } from './schedule.mjs';
 
 export const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const publicPages = ['index.html', 'articles.html', 'article.html', 'a-propos.html'];
+export const publicPages = ['index.html', 'articles.html', 'article.html', 'a-propos.html', '404.html'];
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/i;
 const parse = bytes => JSON.parse(bytes.toString('utf8').replace(/^﻿/, ''));
 
@@ -21,8 +21,8 @@ function publicContent(root, now) {
   const entries = [], articles = new Map();
   for (const article of catalog) {
     if (!slugPattern.test(article.slug)) throw new Error('Adresse invalide dans le catalogue.');
-    const raw = fs.readFileSync(path.join(root, `data/articles/${article.slug}.json`));
-    if (isPublicationDue(article, now) && isPublicationDue(parse(raw), now)) { entries.push(article); articles.set(article.slug, raw); }
+    const raw = fs.readFileSync(path.join(root, `data/articles/${article.slug}.json`)), content = parse(raw);
+    if (isPublicationDue(article, now) && isPublicationDue(content, now)) { entries.push({ ...article, readingMinutes: readingMinutes(content.content) }); articles.set(article.slug, raw); }
   }
   const key = readKey(root);
   const { articles: scheduled, locked } = readScheduled(root, key);
@@ -30,7 +30,7 @@ function publicContent(root, now) {
   for (const { article, plaintext } of scheduled) {
     if (articles.has(article.slug) || !isPublicationDue(article, now)) continue;
     const { content, ...entry } = article;
-    entries.push(entry); articles.set(article.slug, plaintext);
+    entries.push({ ...entry, readingMinutes: readingMinutes(content) }); articles.set(article.slug, plaintext);
   }
   entries.sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const featured = entries.filter(article => article.featured || article.important).sort((a,b) => (Date.parse(b.publishAt || b.date) || 0) - (Date.parse(a.publishAt || a.date) || 0))[0];
@@ -106,6 +106,10 @@ export function siteFiles(root, now = Date.now()) {
       .replace(/href="#main-content"/g, () => `href="partage/${article.slug}/#main-content"`);
     files.push([`partage/${article.slug}/index.html`, Buffer.from(page)]);
   }
+  // GitHub Pages affiche 404.html à n'importe quelle adresse manquante, même dans un sous-dossier :
+  // <base> fait pointer ses liens et ses scripts vers la racine du blog.
+  const notFound = files.find(([relative]) => relative === '404.html');
+  if (notFound) notFound[1] = Buffer.from(notFound[1].toString('utf8').replace(/<head(?:\s[^>]*)?>/i, match => `${match}\n  <base href="${html(base.pathname)}">`));
   return files;
 }
 

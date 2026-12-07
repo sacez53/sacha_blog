@@ -117,6 +117,18 @@ async function fetchArticles() {
     typeof article.title === 'string' && article.title.trim() && isArticlePublished(article));
 }
 
+/** Minutes de lecture (220 mots par minute), comme dans le gestionnaire. */
+function readingMinutes(content) {
+  const texts = (Array.isArray(content) ? content : []).flatMap((block) => block && typeof block === 'object'
+    ? [block.text, ...(Array.isArray(block.items) ? block.items : [])] : []).filter((value) => typeof value === 'string');
+  const words = texts.join(' ').replace(/\[([^\]\n]+)\]\([^)\s]+\)/g, '$1').replace(/[*_#>]/g, ' ').trim().split(/\s+/).filter(Boolean).length;
+  return Math.max(1, Math.ceil(words / 220));
+}
+
+function renderReadingTime(minutes) {
+  return Number.isInteger(minutes) && minutes > 0 ? ` · ${minutes} min de lecture` : '';
+}
+
 function articleTimestamp(article) {
   return Date.parse(article.date) || 0;
 }
@@ -184,7 +196,7 @@ function renderArticleCard(article) {
       <div class="article-card-body">
         ${article.category ? `<p class="article-category">${escapeHTML(article.category)}</p>` : ''}
         <h3><a href="article.html?slug=${slug}">${title}</a></h3>
-        <p class="meta">${author} · ${renderDate(article.date)}</p>
+        <p class="meta">${author} · ${renderDate(article.date)}${renderReadingTime(article.readingMinutes)}</p>
         <p class="excerpt">${excerpt}</p>
       </div>
     </li>
@@ -208,7 +220,7 @@ function renderFeaturedItem(article) {
         <img ${imageAttributes(article.image, 'wide')} alt="" decoding="async">
       </a>` : ''}
       <h3><a href="article.html?slug=${slug}">${title}</a></h3>
-      <p class="meta">${author} · ${renderDate(article.date)}</p>
+      <p class="meta">${author} · ${renderDate(article.date)}${renderReadingTime(article.readingMinutes)}</p>
       <p class="excerpt">${excerpt}</p>
     </li>
   `;
@@ -250,7 +262,7 @@ function renderContentBlocks(blocks) {
           return `<div class="photo-gallery">${images.filter(image => image && typeof image.src === 'string' && image.src).map(image => {
             const src = escapeHTML(image.src), alt = escapeHTML(image.alt || '');
             const caption = image.caption ? `<figcaption>${escapeHTML(image.caption)}</figcaption>` : '';
-            return `<figure><a href="${src}" target="_blank" rel="noopener noreferrer" aria-label="${alt ? `Agrandir : ${alt}` : 'Agrandir la photo'} (nouvel onglet)"><img ${imageAttributes(image.src, 'gallery')} alt="${alt}" loading="lazy" decoding="async"></a>${caption}</figure>`;
+            return `<figure><a href="${src}" class="gallery-link" aria-label="${alt ? `Agrandir : ${alt}` : 'Agrandir la photo'}"><img ${imageAttributes(image.src, 'gallery')} alt="${alt}" loading="lazy" decoding="async"></a>${caption}</figure>`;
           }).join('')}</div>`;
         }
 
@@ -276,6 +288,18 @@ function renderContentBlocks(blocks) {
       }
     })
     .join('\n');
+}
+
+/** Liens vers l'article plus ancien et le plus récent suivant, dans l'ordre du blog. */
+function renderArticleNavigation(article, articles) {
+  const list = (Array.isArray(articles) ? articles : []).filter((item) => item && typeof item.slug === 'string')
+    .sort((a, b) => articleTimestamp(b) - articleTimestamp(a) || String(a.slug).localeCompare(String(b.slug)));
+  const index = list.findIndex((item) => item.slug === article.slug);
+  if (index === -1) return '';
+  const link = (item, label, className) => item ? `<a class="${className}" href="article.html?slug=${encodeURIComponent(item.slug)}" rel="${className === 'article-nav-previous' ? 'prev' : 'next'}"><span class="article-nav-label">${label}</span><span class="article-nav-title">${escapeHTML(item.title)}</span></a>` : '';
+  const older = link(list[index + 1], '← Article précédent', 'article-nav-previous');
+  const newer = link(list[index - 1], 'Article suivant →', 'article-nav-next');
+  return older || newer ? older + newer : '';
 }
 
 /** Mise en forme limitée aux marques produites par l’éditeur. Le HTML reste inerte. */
@@ -320,7 +344,8 @@ async function applySiteSettings() {
     if (!document.getElementById('article-content') && typeof settings.description === 'string') {
       document.querySelector('meta[name="description"]')?.setAttribute('content', settings.description);
       const page = window.location.pathname.split('/').pop();
-      document.title = `${settings.title} — ${page === 'articles.html' ? 'Articles' : page === 'a-propos.html' ? 'À propos' : 'Accueil'}`;
+      const label = document.querySelector('main.not-found') ? 'Page introuvable' : page === 'articles.html' ? 'Articles' : page === 'a-propos.html' ? 'À propos' : 'Accueil';
+      document.title = `${settings.title} — ${label}`;
     }
     for (const key of ['email', 'instagram', 'github']) {
       const link = document.querySelector(`[data-site-link="${key}"]`);
@@ -338,6 +363,12 @@ async function applySiteSettings() {
  * Charge dynamiquement les composants partagés (header, footer)
  */
 async function loadComponents() {
+  // Avec <base> (page 404, pages de partage), une ancre seule viserait l'accueil : elle vise cette page.
+  if (document.querySelector('base')) {
+    document.querySelectorAll('a.skip-link[href^="#"]').forEach((link) => {
+      link.setAttribute('href', `${window.location.pathname}${window.location.search}${link.getAttribute('href')}`);
+    });
+  }
   async function load(selector, url, fallback) {
     const element = document.querySelector(selector);
     if (!element) return;

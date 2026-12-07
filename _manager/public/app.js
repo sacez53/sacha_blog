@@ -227,7 +227,7 @@ function blockHTML(block, index) {
     body = `${block.src ? `<img src="${esc(imageURL(block.src))}" alt="${esc(block.alt)}">` : ''}${button('block-image', block.src ? 'Changer l’image' : 'Choisir ou importer une image', `data-index="${index}"`, block.src ? 'small' : 'image-placeholder')}
       <label>Description de l’image<input data-block="${index}" data-prop="alt" value="${esc(block.alt)}" placeholder="Ce que montre la photo" maxlength="1000"></label><label>Légende <span class="muted">(facultatif)</span><input data-block="${index}" data-prop="caption" value="${esc(block.caption)}" maxlength="2000"></label>`;
   } else if (type === 'gallery') {
-    body = `<p class="field-hint">Ajoutez jusqu’à 50 photos, depuis un album ou toute la médiathèque. Un clic sur une photo du blog l’ouvre en grand dans un nouvel onglet.</p><div class="gallery-editor">${(block.images || []).map((image, photo) => `<div class="gallery-entry"><img src="${esc(imageURL(image.src))}" alt=""><div><label>Description de la photo ${photo + 1}<input data-gallery="${index}" data-photo="${photo}" data-photo-field="alt" value="${esc(image.alt)}" maxlength="1000" placeholder="Ce que montre la photo"></label><label>Légende de la photo ${photo + 1}<input data-gallery="${index}" data-photo="${photo}" data-photo-field="caption" value="${esc(image.caption)}" maxlength="2000"></label><div class="actions">${button('gallery-up','↑',`data-index="${index}" data-photo="${photo}" aria-label="Monter la photo ${photo + 1}" ${photo === 0 ? 'disabled' : ''}`,'small')}${button('gallery-down','↓',`data-index="${index}" data-photo="${photo}" aria-label="Descendre la photo ${photo + 1}" ${photo === block.images.length - 1 ? 'disabled' : ''}`,'small')}${button('gallery-remove','Retirer',`data-index="${index}" data-photo="${photo}" aria-label="Retirer la photo ${photo + 1}"`,'small')}</div></div></div>`).join('')}</div>${button('gallery-add','Ajouter des photos / un album',`data-index="${index}"`, 'small')}`;
+    body = `<p class="field-hint">Ajoutez jusqu’à 50 photos, depuis un album ou toute la médiathèque. Sur le blog, un clic sur une photo l’ouvre en plein écran, avec les flèches pour passer à la suivante.</p><div class="gallery-editor">${(block.images || []).map((image, photo) => `<div class="gallery-entry"><img src="${esc(imageURL(image.src))}" alt=""><div><label>Description de la photo ${photo + 1}<input data-gallery="${index}" data-photo="${photo}" data-photo-field="alt" value="${esc(image.alt)}" maxlength="1000" placeholder="Ce que montre la photo"></label><label>Légende de la photo ${photo + 1}<input data-gallery="${index}" data-photo="${photo}" data-photo-field="caption" value="${esc(image.caption)}" maxlength="2000"></label><div class="actions">${button('gallery-up','↑',`data-index="${index}" data-photo="${photo}" aria-label="Monter la photo ${photo + 1}" ${photo === 0 ? 'disabled' : ''}`,'small')}${button('gallery-down','↓',`data-index="${index}" data-photo="${photo}" aria-label="Descendre la photo ${photo + 1}" ${photo === block.images.length - 1 ? 'disabled' : ''}`,'small')}${button('gallery-remove','Retirer',`data-index="${index}" data-photo="${photo}" aria-label="Retirer la photo ${photo + 1}"`,'small')}</div></div></div>`).join('')}</div>${button('gallery-add','Ajouter des photos / un album',`data-index="${index}"`, 'small')}`;
   } else {
     const value = type === 'list' ? block.items.join('\n') : block.text;
     body = `<div class="formatbar">${button('format-bold', '<b>G</b>', `data-index="${index}" aria-label="Mettre la sélection en gras"`)}${button('format-italic', '<i>I</i>', `data-index="${index}" aria-label="Mettre la sélection en italique"`)}${button('format-link', 'Lien', `data-index="${index}"`)}<span>Gras, italique et liens visibles dans l’aperçu</span></div>
@@ -729,6 +729,19 @@ function schedulePanel() {
     <p class="field-hint">Gardez une copie de cette clé dans un gestionnaire de mots de passe. Sans elle, les articles programmés ne peuvent plus être ouverts.</p>
     <div id="schedule-key-slot"></div><div class="actions">${button('schedule-key', s.hasKey ? 'Afficher la clé' : 'Créer la clé', '', 'small')}</div></section>`;
 }
+async function openPublish() {
+  if (state.dirty && !await ask('Mettre en ligne la version enregistrée ?', 'Vos dernières modifications ne sont pas enregistrées. Seule la version enregistrée sera envoyée sur GitHub.', 'Continuer')) return;
+  const status = await api('publish');
+  const nothing = !status.changes.length && !status.ahead;
+  const changes = status.changes.length ? `<ul class="publish-changes">${status.changes.slice(0, 60).map(change => `<li><span>${esc(change.label)}</span><span class="muted">${esc(change.kind)}</span></li>`).join('')}${status.changes.length > 60 ? `<li class="muted">… et ${status.changes.length - 60} autre(s) fichier(s)</li>` : ''}</ul>` : '';
+  const branchWarning = status.branch !== status.deployBranch ? `<p class="field-hint visual-error">Vous êtes sur la branche « ${esc(status.branch)} ». Le site en ligne ne se met à jour que depuis « ${esc(status.deployBranch)} ».</p>` : '';
+  const behind = status.behind ? `<p class="field-hint visual-error">GitHub contient ${status.behind} enregistrement(s) absent(s) de cet ordinateur. Récupérez-les (git pull) avant de mettre en ligne.</p>` : '';
+  openModal(`<div class="dialog-header"><h2 id="modal-title">Mettre en ligne</h2>${button('cancel-dialog', 'Fermer')}</div>
+    ${nothing ? '<p class="dialog-copy">Tout est déjà en ligne : aucune modification à envoyer.</p>' : `<p class="dialog-copy">${status.changes.length ? `${status.changes.length} fichier(s) seront enregistrés puis envoyés sur GitHub.` : `${status.ahead} enregistrement(s) attendent d’être envoyés sur GitHub.`} Le site est mis à jour quelques minutes plus tard.</p>`}
+    ${branchWarning}${behind}${changes}
+    ${nothing ? '' : `<label class="field">Description (facultatif)<input id="publish-message" maxlength="120" placeholder="Nouvel article sur…"></label><p class="field-hint">Les brouillons, les sauvegardes et les photos non publiées restent sur cet ordinateur. Le site est vérifié avant l’envoi.</p>
+    <div class="dialog-footer">${button('cancel-dialog', 'Annuler')}${button('publish-confirmed', 'Mettre en ligne', status.behind ? 'disabled' : '', 'primary')}</div>`}`);
+}
 function renderHistory(items) {
   workspace.innerHTML = pageHeading('VOS VERSIONS PRÉCÉDENTES', 'Les sauvegardes', 'Chaque enregistrement conserve les fichiers avant leur modification.', button('reload-page','Actualiser')) +
     (items.length ? `<div class="history-list">${items.map(item => `<article class="history-row"><div><h3>${esc(item.label)}</h3><p>${esc(formatDate(item.date))} · ${item.files.length} fichier${item.files.length > 1 ? 's' : ''}</p><details><summary>Voir les fichiers concernés</summary><ul>${item.files.map(file => `<li>${esc(file)}</li>`).join('')}</ul></details></div><div class="actions">${item.canRestore ? button('restore','Annuler cette opération',`data-id="${esc(item.id)}"`,'small') : '<span class="history-hint">Des fichiers ont été modifiés depuis cette opération.</span>'}</div></article>`).join('')}</div>` : '<div class="empty"><h2>Votre historique commencera au premier enregistrement</h2><p>Les versions précédentes des articles et des images seront conservées ici.</p></div>') +
@@ -1011,6 +1024,16 @@ document.addEventListener('click', event => {
           closeModal();
           toast('Archive téléchargée. Une copie des fichiers publics est aussi disponible dans le dossier dist.');
         } finally { control.disabled = false; }
+        return;
+      }
+      if (action === 'publish-open') { await openPublish(); return; }
+      if (action === 'publish-confirmed') {
+        control.disabled = true; control.textContent = 'Envoi en cours…';
+        try {
+          const result = await api('publish', 'POST', { message: $('#publish-message')?.value || '' });
+          closeModal();
+          toast(!result.published ? result.reason : result.deploys ? 'Envoyé sur GitHub. Le site en ligne sera à jour dans quelques minutes.' : `Envoyé sur la branche ${result.branch}. Fusionnez-la dans main pour mettre le site à jour.`);
+        } finally { if (control.isConnected) { control.disabled = false; control.textContent = 'Mettre en ligne'; } }
         return;
       }
       if (action === 'stop') {

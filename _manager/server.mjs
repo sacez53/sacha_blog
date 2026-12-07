@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { createStore, UserError } from './store.mjs';
 import { projectRoot, publicPages, build, zipSite } from './build.mjs';
 import { checkSite } from './check.mjs';
+import { publish, publishStatus } from './publish.mjs';
 
 const mime = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp',
@@ -61,6 +62,7 @@ export async function startServer({ root = projectRoot, port = 4899 } = {}) {
           if (url.pathname === '/api/history') return send(200, store.history());
           if (url.pathname === '/api/check') return send(200, checkSite(store));
           if (url.pathname === '/api/schedule') return send(200, store.scheduleStatus());
+          if (url.pathname === '/api/publish') return send(200, await publishStatus(store.root));
           throw new UserError('Action introuvable.', 404);
         }
         if (!['POST', 'PUT', 'DELETE'].includes(request.method)) throw new UserError('Méthode refusée.', 405);
@@ -81,6 +83,7 @@ export async function startServer({ root = projectRoot, port = 4899 } = {}) {
         if (url.pathname === '/api/albums' && request.method === 'PUT') return send(200, store.saveAlbums(input));
         if (url.pathname === '/api/restore' && request.method === 'POST') { store.restore(input.id); return send(200, { ok: true }); }
         if (url.pathname === '/api/schedule-key' && request.method === 'POST') return send(200, { key: store.scheduleKey() });
+        if (url.pathname === '/api/publish' && request.method === 'POST') return send(200, await publish(store.root, { message: typeof input.message === 'string' ? input.message : '', checkSite: () => checkSite(store) }));
         if (url.pathname === '/api/export' && request.method === 'POST') {
           build(store.root);
           const archive = zipSite(store.root);
@@ -126,6 +129,12 @@ export async function startServer({ root = projectRoot, port = 4899 } = {}) {
       response.end(request.method === 'HEAD' ? undefined : value);
     } catch (error) {
       if (!error.status) console.error(error);
+      if (error.status === 404 && !response.headersSent && ['GET', 'HEAD'].includes(request.method) && !request.url.startsWith('/api/')) {
+        const source = store.bytes('404.html');
+        // Comme sur GitHub Pages, la page s'affiche à n'importe quelle adresse : ses liens partent de la racine.
+        const page = source && Buffer.from(source.toString('utf8').replace(/<head(?:\s[^>]*)?>/i, match => `${match}<base href="/">`));
+        if (page) { response.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': page.length }); return response.end(request.method === 'HEAD' ? undefined : page); }
+      }
       if (!response.headersSent) send(error.status || 500, { error: error.status ? error.message : 'Le fichier n’a pas pu être enregistré. Vérifiez les droits du dossier et l’espace disque disponible.' });
       else response.end();
     }
