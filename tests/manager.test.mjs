@@ -7,7 +7,7 @@ import http from 'node:http';
 import { createHash } from 'node:crypto';
 import { createStore } from '../_manager/store.mjs';
 import { startServer } from '../_manager/server.mjs';
-import { build, publicFiles, publishedCatalog, zipSite, projectRoot } from '../_manager/build.mjs';
+import { build, publicFiles, publishedCatalog, zipSite, projectRoot, versionAssets } from '../_manager/build.mjs';
 import { needsDeploy } from '../_manager/needs-deploy.mjs';
 import { checkSite } from '../_manager/check.mjs';
 import { isPublicationDue } from '../_manager/publication.mjs';
@@ -630,4 +630,22 @@ test('la page 404 est exportée avec une base vers la racine du blog', t => {
   build(root);
   assert.match(fs.readFileSync(path.join(root, 'dist/404.html'), 'utf8'), /<base href="\/sachaphoto_blog\/">/);
   assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'dist/data/articles.json')))[0].readingMinutes, 1);
+});
+
+test('l’export ajoute une version aux styles, scripts et composants', () => {
+  const files = [
+    ['index.html', Buffer.from('<link rel="stylesheet" href="./assets/css/style.css"><script src="assets/js/main.js"></script><script src="assets/js/absent.js"></script><a href="assets/images/a.png">')],
+    ['components/header.html', Buffer.from('<nav>v1</nav>')],
+    ['components/footer.html', Buffer.from('<footer></footer>')],
+    ['assets/css/style.css', Buffer.from('body{}')],
+    ['assets/js/main.js', Buffer.from("load('.site-header', 'components/header.html');")]
+  ];
+  const page = () => files[0][1].toString('utf8');
+  versionAssets(files);
+  assert.match(page(), /href="\.\/assets\/css\/style\.css\?v=[0-9a-f]{10}"/);
+  assert.match(page(), /src="assets\/js\/main\.js\?v=[0-9a-f]{10}"/);
+  assert.match(page(), /src="assets\/js\/absent\.js"/);
+  assert.match(page(), /href="assets\/images\/a\.png"/);
+  assert.match(files[4][1].toString('utf8'), /'components\/header\.html\?v=[0-9a-f]{10}'/);
+  assert.equal(files[1][1].toString('utf8'), '<nav>v1</nav>');
 });

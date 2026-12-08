@@ -121,6 +121,8 @@ Le blog et le gestionnaire utilisent [daisyUI 5](https://daisyui.com/) sur Tailw
 
 Les fichiers compilés sont versionnés : ne les modifiez pas à la main. Après une modification dans `styles/`, lancez `npm install` (la première fois) puis `npm run css`. Le déploiement vérifie que le CSS compilé correspond aux sources.
 
+À l’export (`npm run build`, mise en ligne GitHub, archive ZIP), les liens vers les styles, les scripts et les composants reçoivent un numéro de version tiré de leur contenu (`style.css?v=…`). Après une mise à jour, les navigateurs chargent donc tout de suite les nouveaux fichiers au lieu de leur copie en cache. Les fichiers du projet ne sont pas modifiés.
+
 Le serveur écoute uniquement sur `127.0.0.1`. Il n’a pas de mot de passe et n’est pas destiné à être installé sur un serveur public. En cas d’échec du lancement, consultez `.blog-manager/server.log`.
 
 L’ancien outil PowerShell/WPF et ses scripts de diagnostic ont été retirés. Les deux fichiers `.bat` ouvrent le même gestionnaire.

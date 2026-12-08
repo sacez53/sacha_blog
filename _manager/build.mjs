@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isPublicationDue, readingMinutes } from './publication.mjs';
@@ -110,6 +111,29 @@ export function siteFiles(root, now = Date.now()) {
   // <base> fait pointer ses liens et ses scripts vers la racine du blog.
   const notFound = files.find(([relative]) => relative === '404.html');
   if (notFound) notFound[1] = Buffer.from(notFound[1].toString('utf8').replace(/<head(?:\s[^>]*)?>/i, match => `${match}\n  <base href="${html(base.pathname)}">`));
+  versionAssets(files);
+  return files;
+}
+
+const fingerprint = bytes => createHash('sha256').update(bytes).digest('hex').slice(0, 10);
+
+/**
+ * Ajoute « ?v=empreinte » aux styles, scripts et composants cités par les pages exportées.
+ * L'adresse change avec le contenu : après une mise en ligne, les navigateurs chargent la nouvelle version.
+ */
+export function versionAssets(files) {
+  const byPath = new Map(files.map(entry => [entry[0], entry]));
+  const main = byPath.get('assets/js/main.js');
+  if (main) {
+    main[1] = Buffer.from(main[1].toString('utf8').replace(/'(components\/(?:header|footer)\.html)'/g, (match, relative) =>
+      byPath.has(relative) ? `'${relative}?v=${fingerprint(byPath.get(relative)[1])}'` : match));
+  }
+  const reference = /(\s(?:href|src)=")((?:\.\/)?(assets\/(?:css|js)\/[^"?#]+\.(?:css|js)))"/gi;
+  for (const entry of files) {
+    if (!entry[0].endsWith('.html') || entry[0].startsWith('components/')) continue;
+    entry[1] = Buffer.from(entry[1].toString('utf8').replace(reference, (match, attribute, address, relative) =>
+      byPath.has(relative) ? `${attribute}${address}?v=${fingerprint(byPath.get(relative)[1])}"` : match));
+  }
   return files;
 }
 
