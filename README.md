@@ -107,7 +107,19 @@ npm run serve   # démarrer le serveur au premier plan
 npm test        # vérifier les articles et le gestionnaire
 npm run check-site # contrôler le contenu publié
 npm run build   # préparer le dossier public dist
+npm run css     # recompiler les styles (blog et gestionnaire)
+npm run css:watch # recompiler le style du blog à chaque modification
 ```
+
+### Styles (daisyUI)
+
+Le blog et le gestionnaire utilisent [daisyUI 5](https://daisyui.com/) sur Tailwind CSS 4. Les sources sont dans `styles/` :
+
+- `styles/themes.css` : les thèmes `sachaphoto` (clair) et `sachaphoto-sombre`, choisi automatiquement par le blog quand l’appareil est en mode sombre. Le gestionnaire reste en thème clair.
+- `styles/blog.css` : le style du blog, compilé dans `assets/css/style.css`.
+- `styles/manager.css` et `styles/manager-layout.css` : le style du gestionnaire, compilé dans `_manager/public/style.css`.
+
+Les fichiers compilés sont versionnés : ne les modifiez pas à la main. Après une modification dans `styles/`, lancez `npm install` (la première fois) puis `npm run css`. Le déploiement vérifie que le CSS compilé correspond aux sources.
 
 Le serveur écoute uniquement sur `127.0.0.1`. Il n’a pas de mot de passe et n’est pas destiné à être installé sur un serveur public. En cas d’échec du lancement, consultez `.blog-manager/server.log`.
 

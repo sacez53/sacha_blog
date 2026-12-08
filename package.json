@@ -8,7 +8,18 @@
     "serve": "node _manager/server.mjs",
     "test": "node --test tests/*.test.cjs tests/*.test.mjs",
     "check-site": "node _manager/check-cli.mjs",
-    "build": "node _manager/build.mjs"
+    "build": "node _manager/build.mjs",
+    "css": "npm run css:blog && npm run css:manager",
+    "css:blog": "tailwindcss -i styles/blog.css -o assets/css/style.css --minify",
+    "css:manager": "tailwindcss -i styles/manager.css -o _manager/public/style.css --minify",
+    "css:watch": "tailwindcss -i styles/blog.css -o assets/css/style.css --watch"
   },
-  "engines": { "node": ">=22" }
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.3.5",
+    "daisyui": "^5.8.3",
+    "tailwindcss": "^4.3.5"
+  }
 }

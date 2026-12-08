@@ -191,9 +191,9 @@ function renderArticleCard(article) {
 
   return `
     <li class="article-card" role="listitem">
-      ${article.image ? `<a href="article.html?slug=${slug}" aria-hidden="true" tabindex="-1">
+      ${article.image ? `<figure><a href="article.html?slug=${slug}" aria-hidden="true" tabindex="-1">
         <img ${imageAttributes(article.image, 'card')} alt="" loading="lazy" decoding="async">
-      </a>` : ''}
+      </a></figure>` : ''}
       <div class="article-card-body">
         ${article.category ? `<p class="article-category">${escapeHTML(article.category)}</p>` : ''}
         <h3><a href="article.html?slug=${slug}">${title}</a></h3>
@@ -384,9 +384,9 @@ async function loadComponents() {
   // Chaque composant reste disponible même si l'autre requête échoue.
   await Promise.all([
     load('.site-header', 'components/header.html',
-      '<div class="container"><span class="site-title"><a href="index.html">Sacha G. Photographe</a></span><nav class="site-nav" aria-label="Navigation principale"><a href="index.html">Accueil</a><a href="articles.html">Articles</a><a href="a-propos.html">À propos</a></nav></div>'),
+      '<div class="container-wide navbar"><span class="site-title flex-1"><a href="index.html">Sacha G. Photographe</a></span><nav class="site-nav" aria-label="Navigation principale"><a href="index.html">Accueil</a><a href="articles.html">Articles</a><a href="a-propos.html">À propos</a></nav></div>'),
     load('.site-footer', 'components/footer.html',
-      '<div class="container footer-content"><p>&copy; 2026 <b>Sacha G. Photographe</b>. Tous droits réservés.</p></div>')
+      '<div class="container-wide footer-content"><p>&copy; 2026 <b>Sacha G. Photographe</b>. Tous droits réservés.</p></div>')
   ]);
 
   // Une page de partage est un article : aucun lien du menu n'est actif.

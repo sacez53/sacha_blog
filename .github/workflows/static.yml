@@ -59,6 +59,11 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: '22'
+      - name: Install style tools
+        run: npm ci --ignore-scripts
+      # Le CSS compilé est versionné : il doit correspondre aux sources de styles/.
+      - name: Check compiled styles
+        run: npm run css && git diff --exit-code -- assets/css/style.css _manager/public/style.css
       - name: Test
         run: npm test
       - name: Check published content
