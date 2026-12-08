@@ -18,7 +18,7 @@ const localDate = () => { const d = new Date(); return new Date(d.getTime() - d.
 const localDateValue = value => { if (!value) return ''; const d = new Date(value); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0,16); };
 const scheduledArticle = article => article.status === 'published' && !!article.publishAt && Date.parse(article.publishAt) > Date.now();
 function publicationFields(article) {
-  return `<label class="field">Publication à partir du<input id="publication-date" type="datetime-local" data-field="publishAt" value="${esc(localDateValue(article.publishAt))}" aria-describedby="publication-hint"></label><p class="field-hint" id="publication-hint"></p>`;
+  return `<label class="fieldset py-1"><span class="fieldset-legend">Publication à partir du</span><input id="publication-date" class="input w-full" type="datetime-local" data-field="publishAt" value="${esc(localDateValue(article.publishAt))}" aria-describedby="publication-hint"></label><p class="text-xs text-base-content/60 leading-relaxed" id="publication-hint"></p>`;
 }
 function updatePublicationHint() {
   const article = state.editor, hint = $('#publication-hint');
@@ -30,14 +30,65 @@ function updatePublicationHint() {
 }
 const slugify = value => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 100).replace(/-$/, '');
 const imageURL = value => '/' + value.split('/').map(encodeURIComponent).join('/');
-const button = (action, label, extra = '', style = '') => `<button type="button" data-action="${action}" ${extra} class="${style}">${label}</button>`;
+const iconPaths = {
+  articles: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/>',
+  media: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',
+  settings: '<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/>',
+  history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  grip: '<circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/>',
+  copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>',
+  trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',
+  x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  save: '<path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8M7 21v-7h10v7"/>',
+  upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/>',
+  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+  menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
+  external: '<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+  check: '<path d="m20 6-11 11-5-5"/>',
+  cloud: '<path d="M17.5 19H7a5 5 0 1 1 .9-9.9A6 6 0 0 1 19 11a4 4 0 0 1-1.5 8z"/><path d="m9 15 3-3 3 3M12 12v7"/>',
+  power: '<path d="M12 2v10M18.4 6.6a9 9 0 1 1-12.8 0"/>',
+  arrowLeft: '<path d="M19 12H5M12 19l-7-7 7-7"/>',
+  image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',
+  gallery: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+  text: '<path d="M4 6h16M4 12h16M4 18h10"/>',
+  heading: '<path d="M6 4v16M18 4v16M6 12h12"/>',
+  list: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',
+  quote: '<path d="M7 7h4v4c0 3-2 5-4 6M15 7h4v4c0 3-2 5-4 6"/>',
+  share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/>',
+  check2: '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  refresh: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
+  restore: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>'
+};
+
+function icon(name, className = 'size-4') {
+  return `<svg class="${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${iconPaths[name] || ''}</svg>`;
+}
+const BUTTON_STYLES = { '': 'btn', primary: 'btn btn-primary', small: 'btn btn-sm', danger: 'btn btn-error btn-soft', 'text-button': 'btn btn-ghost btn-sm font-normal text-base-content/70' };
+const button = (action, label, extra = '', style = '') => `<button type="button" data-action="${action}" ${extra} class="${BUTTON_STYLES[style] ?? style}">${label}</button>`;
+const iconButton = (action, name, label, extra = '', style = 'btn btn-ghost btn-xs btn-square') => button(action, icon(name), `${extra} aria-label="${label}" title="${label}"`, style);
+const hint = (text, attrs = '') => `<p class="text-xs text-base-content/60 leading-relaxed" ${attrs}>${text}</p>`;
+const field = (label, control) => `<label class="fieldset py-1"><span class="fieldset-legend">${label}</span>${control}</label>`;
+const panel = (title, body, attrs = '') => `<section class="card bg-base-100 border border-base-300" ${attrs}><div class="card-body gap-1.5 p-5">${title ? `<h2 class="card-title text-base mb-1" ${attrs.includes('aria-labelledby') ? `id="${attrs.match(/aria-labelledby="([^"]+)"/)[1]}"` : ''}>${title}</h2>` : ''}${body}</div></section>`;
+const emptyState = (title, text = '', actions = '', tag = 'h2') => `<div class="card bg-base-100 border border-dashed border-base-300"><div class="card-body items-center text-center py-14"><${tag} class="text-lg font-semibold">${title}</${tag}>${text ? `<p class="text-base-content/65 max-w-md leading-relaxed">${text}</p>` : ''}${actions ? `<div class="card-actions mt-3">${actions}</div>` : ''}</div></div>`;
+const loadingState = () => '<div class="grid place-items-center py-24"><span class="loading loading-spinner loading-lg text-primary"></span><span class="sr-only">Chargement…</span></div>';
+const tabs = (action, current, entries, label) => `<div role="group" aria-label="${label}" class="tabs tabs-box tabs-sm bg-base-100 border border-base-300">${entries.map(([value, text]) => `<button type="button" class="tab ${current === value ? 'tab-active' : ''}" data-action="${action}" data-value="${value}" aria-pressed="${current === value}">${text}</button>`).join('')}</div>`;
+const searchField = (id, label, value = '') => `<label class="input w-full sm:w-72">${icon('search', 'size-4 opacity-50')}<span class="sr-only">${label}</span><input id="${id}" type="search" placeholder="${label}…" value="${esc(value)}"></label>`;
+const modalHeader = (title, close = true, subtitle = '') => `<div class="flex items-start justify-between gap-4 mb-4"><div class="min-w-0"><h2 id="modal-title" class="text-xl font-semibold break-words">${title}</h2>${subtitle ? `<p class="text-sm text-base-content/60 mt-1">${subtitle}</p>` : ''}</div>${close ? iconButton('cancel-dialog', 'x', 'Fermer', '', 'btn btn-ghost btn-sm btn-circle shrink-0') : ''}</div>`;
+const modalActions = content => `<div class="modal-action flex-wrap">${content}</div>`;
+const alertBox = (text, tone = 'warning') => `<div role="alert" class="alert alert-${tone} alert-soft text-sm my-2">${text}</div>`;
 
 function toast(message, error = false) {
   clearTimeout(toastTimer);
   const notifications = $('#notifications');
   const host = modal.open ? modal : $('#carousel-dialog')?.open ? $('#carousel-dialog') : $('#story-dialog')?.open ? $('#story-dialog') : document.body;
   host.appendChild(notifications);
-  $('#notifications').innerHTML = `<div class="toast ${error ? 'error' : ''}"><span>${esc(message)}</span>${button('dismiss-toast', '×', 'aria-label="Fermer le message"')}</div>`;
+  notifications.innerHTML = `<div role="${error ? 'alert' : 'status'}" class="alert ${error ? 'alert-error' : 'alert-success'} alert-soft shadow-lg max-w-md items-start"><span class="whitespace-pre-line">${esc(message)}</span>${iconButton('dismiss-toast', 'x', 'Fermer le message', '', 'btn btn-ghost btn-xs btn-circle')}</div>`;
   if (!error) toastTimer = setTimeout(() => { $('#notifications').innerHTML = ''; }, 6000);
 }
 async function api(endpoint, method = 'GET', data, retry = true) {
@@ -83,9 +134,9 @@ async function run(task) {
   try { return await task(); }
   catch (error) { toast(error.message, true); }
 }
-function openModal(html, className = '') {
+function openModal(html, size = 'max-w-2xl') {
   closeModal();
-  modal.className = className;
+  $('#modal-content').className = `modal-box ${size}`;
   $('#modal-content').innerHTML = html;
   modal.showModal();
 }
@@ -96,11 +147,12 @@ function closeModal(value = false) {
   if (dialogResolve) { const resolve = dialogResolve; dialogResolve = null; resolve(value); }
 }
 function ask(title, message, confirmLabel = 'Confirmer', danger = false) {
-  openModal(`<div class="dialog-header"><h2 id="modal-title">${esc(title)}</h2></div><p class="dialog-copy">${esc(message)}</p><div class="dialog-footer">${button('cancel-dialog', 'Annuler')}${button('confirm-dialog', esc(confirmLabel), '', danger ? 'danger' : 'primary')}</div>`);
+  openModal(`${modalHeader(esc(title), false)}<p class="text-base-content/75 whitespace-pre-line leading-relaxed">${esc(message)}</p>${modalActions(button('cancel-dialog', 'Annuler', '', 'btn btn-ghost') + button('confirm-dialog', esc(confirmLabel), '', danger ? 'btn btn-error' : 'btn btn-primary'))}`, 'max-w-md');
   return new Promise(resolve => { dialogResolve = resolve; });
 }
 modal.addEventListener('cancel', event => { event.preventDefault(); closeModal(); });
-modal.addEventListener('click', event => { if (event.target === modal) { const r = modal.getBoundingClientRect(); if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) closeModal(); } });
+// Un clic sur le fond (en dehors de la fenêtre) la ferme.
+modal.addEventListener('click', event => { if (event.target === modal) closeModal(); });
 
 function scratchKey(slug = state.original || 'new') { return `sachaphoto:${state.root}:article:${slug}`; }
 function storeScratch() {
@@ -127,12 +179,14 @@ window.addEventListener('beforeunload', event => {
   if (state.dirty) { storeScratch(); event.preventDefault(); event.returnValue = ''; }
 });
 function pageHeading(eyebrow, title, description, actions = '') {
-  return `<div class="page-heading"><div><div class="eyebrow">${eyebrow}</div><h1>${title}</h1><p>${description}</p></div><div class="actions">${actions}</div></div>`;
+  return `<header class="flex flex-wrap items-end justify-between gap-4 mb-6"><div><p class="text-xs font-semibold tracking-wider text-primary mb-1">${eyebrow}</p><h1 class="text-3xl font-semibold tracking-tight">${title}</h1><p class="text-base-content/65 mt-1">${description}</p></div><div class="flex flex-wrap gap-2">${actions}</div></header>`;
 }
 function updateNav(route) {
   const group = route.startsWith('/edit') || route === '/new' ? 'articles' : route.split('/')[1];
   $$('[data-nav]').forEach(link => {
-    if (link.dataset.nav === group) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
+    const current = link.dataset.nav === group;
+    link.classList.toggle('menu-active', current);
+    if (current) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
   });
   $('#article-count').textContent = state.articles.length;
 }
@@ -152,8 +206,9 @@ async function route() {
   const version = ++routeVersion;
   state.route = next; state.dirty = false; state.editor = null; state.original = null;
   clearTimeout(draftTimer);
-  workspace.innerHTML = '<div class="empty">Chargement…</div>';
+  workspace.innerHTML = loadingState();
   updateNav(next);
+  $('#drawer-toggle').checked = false;
   try {
     if (next === '/articles') {
       state.articles = await api('articles'); if (version !== routeVersion) return;
@@ -187,7 +242,7 @@ async function route() {
     updateNav(next);
     window.scrollTo({ top: 0 });
   } catch (error) {
-    workspace.innerHTML = `<div class="empty"><h2>Impossible d’ouvrir cette page</h2><p>${esc(error.message)}</p>${button('reload-page', 'Réessayer')}</div>`;
+    workspace.innerHTML = emptyState('Impossible d’ouvrir cette page', esc(error.message), button('reload-page', 'Réessayer', '', 'primary'));
   }
 }
 window.addEventListener('hashchange', () => run(route));
@@ -196,20 +251,23 @@ function renderArticles() {
   const published = state.articles.filter(a => a.status === 'published' && !scheduledArticle(a)).length;
   const drafts = state.articles.filter(a => a.status === 'draft').length;
   const scheduled = state.articles.filter(scheduledArticle).length;
+  const stat = (value, label) => `<div class="stat py-3"><div class="stat-value text-2xl">${value}</div><div class="stat-desc text-sm">${label}</div></div>`;
   workspace.innerHTML = pageHeading('VOTRE JOURNAL', 'Les articles', 'Écrivez vos récits et retrouvez vos articles.',
-    button('check-site', 'Vérifier le site') + button('export', 'Exporter le site') + button('new-article', '<span aria-hidden="true">＋</span> Nouvel article', '', 'primary')) +
-    `<div class="stats"><div><strong>${published}</strong> article${published > 1 ? 's' : ''} dans le blog</div><div><strong>${drafts}</strong> brouillon${drafts > 1 ? 's' : ''}</div><div><strong>${scheduled}</strong> programmé${scheduled > 1 ? 's' : ''}</div><span class="stats-note">Le contenu de votre blog, au même endroit.</span></div>
-    <div class="filters"><div class="tabs" role="group" aria-label="Filtrer les articles">${[['all','Tous les articles'],['published','Dans le blog'],['scheduled','Programmés'],['draft','Brouillons']].map(([value,label]) => button('filter-articles', label, `data-value="${value}" aria-pressed="${state.filter === value}"`)).join('')}</div><label class="search"><span class="visually-hidden">Rechercher un article</span><input id="article-search" type="search" placeholder="Rechercher un article…" value="${esc(state.search)}"></label></div><div id="article-results"></div><p class="footnote">« Dans le blog » signifie que l’article est présent dans les fichiers du site. Les articles programmés sont exclus du site exporté avant leur date de publication. Les brouillons restent privés sur cet ordinateur.</p>`;
+    button('check-site', `${icon('check2')} Vérifier le site`, '', 'btn btn-ghost') + button('export', `${icon('download')} Exporter le site`, '', 'btn btn-ghost') + button('new-article', `${icon('plus')} Nouvel article`, '', 'primary')) +
+    `<div class="stats stats-vertical sm:stats-horizontal w-full bg-base-100 border border-base-300 mb-6">${stat(published, `article${published > 1 ? 's' : ''} dans le blog`)}${stat(drafts, `brouillon${drafts > 1 ? 's' : ''}`)}${stat(scheduled, `programmé${scheduled > 1 ? 's' : ''}`)}</div>
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">${tabs('filter-articles', state.filter, [['all','Tous les articles'],['published','Dans le blog'],['scheduled','Programmés'],['draft','Brouillons']], 'Filtrer les articles')}${searchField('article-search', 'Rechercher un article', state.search)}</div>
+    <div id="article-results"></div><p class="text-xs text-base-content/55 mt-6 max-w-3xl">« Dans le blog » signifie que l’article est présent dans les fichiers du site. Les articles programmés sont exclus du site exporté avant leur date de publication. Les brouillons restent privés sur cet ordinateur.</p>`;
   renderArticleResults();
 }
 function renderArticleResults() {
   const articles = state.articles.filter(a => (state.filter === 'all' || (state.filter === 'scheduled' ? scheduledArticle(a) : state.filter === 'published' ? a.status === 'published' && !scheduledArticle(a) : a.status === state.filter)) && `${a.title} ${a.excerpt} ${a.author}`.toLowerCase().includes(state.search.toLowerCase()));
-  $('#article-results').innerHTML = articles.length ? `<div class="article-list">${articles.map(a => `<article class="article-row">
-    ${a.image ? `<img class="article-thumbnail" src="${esc(imageURL(a.image))}" alt="" loading="lazy">` : '<div class="article-thumbnail no-image" aria-hidden="true">S.</div>'}
-    <div><div class="actions"><span class="badge ${a.status === 'draft' ? 'draft' : ''}">${a.status === 'draft' ? 'Brouillon' : scheduledArticle(a) ? 'Programmé · ' + esc(formatDate(a.publishAt)) : 'Dans le blog'}</span>${a.featured && a.status === 'published' ? '<span class="badge featured">À la une</span>' : ''}</div>
-    <h2>${button('edit-article', esc(a.title), `data-slug="${esc(a.slug)}"`)}</h2><p>${esc(a.excerpt || 'Aucun résumé pour cet article.')}</p><div class="row-meta"><span>${esc(formatDate(a.date))}</span><span>·</span><span>${a.blocks} bloc${a.blocks > 1 ? 's' : ''}</span></div></div>
-    <div class="row-actions"><div class="actions">${button('edit-article', 'Modifier', `data-slug="${esc(a.slug)}"`, 'small')}${button('duplicate-article', 'Dupliquer', `data-slug="${esc(a.slug)}"`, 'small')}</div>${button('delete-article', 'Supprimer', `data-slug="${esc(a.slug)}"`, 'text-button')}</div>
-  </article>`).join('')}</div>` : `<div class="empty"><h2>${state.search || state.filter !== 'all' ? 'Aucun article ne correspond' : 'Votre prochain article commence ici'}</h2><p>${state.search || state.filter !== 'all' ? 'Essayez une autre recherche ou un autre filtre.' : 'Ajoutez un titre, puis construisez votre récit bloc par bloc.'}</p>${button('new-article', 'Créer un article', '', 'primary')}</div>`;
+  const badge = a => a.status === 'draft' ? '<span class="badge badge-sm badge-soft badge-warning">Brouillon</span>' : scheduledArticle(a) ? `<span class="badge badge-sm badge-soft badge-info">Programmé · ${esc(formatDate(a.publishAt))}</span>` : '<span class="badge badge-sm badge-soft badge-success">Dans le blog</span>';
+  $('#article-results').innerHTML = articles.length ? `<ul class="list bg-base-100 border border-base-300 rounded-box">${articles.map(a => `<li class="list-row items-center gap-4">
+    ${a.image ? `<img class="size-20 sm:w-32 rounded-field object-cover bg-base-200" src="${esc(imageURL(a.image))}" alt="" loading="lazy">` : `<div class="size-20 sm:w-32 rounded-field bg-base-200 grid place-items-center text-base-content/40" aria-hidden="true">${icon('articles', 'size-7')}</div>`}
+    <div class="list-col-grow min-w-0"><div class="flex flex-wrap gap-1.5 mb-1">${badge(a)}${a.featured && a.status === 'published' ? '<span class="badge badge-sm badge-neutral">À la une</span>' : ''}</div>
+    <h2 class="font-semibold leading-snug">${button('edit-article', esc(a.title), `data-slug="${esc(a.slug)}"`, 'link link-hover text-left')}</h2><p class="text-sm text-base-content/65 line-clamp-2 max-sm:hidden">${esc(a.excerpt || 'Aucun résumé pour cet article.')}</p><p class="text-xs text-base-content/50 mt-1">${esc(formatDate(a.date))} · ${a.blocks} bloc${a.blocks > 1 ? 's' : ''}</p></div>
+    <div class="flex gap-1 max-sm:col-span-full max-sm:justify-end">${button('edit-article', 'Modifier', `data-slug="${esc(a.slug)}"`, 'small')}${iconButton('duplicate-article', 'copy', `Dupliquer « ${esc(a.title)} »`, `data-slug="${esc(a.slug)}"`, 'btn btn-sm btn-ghost btn-square')}${iconButton('delete-article', 'trash', `Supprimer « ${esc(a.title)} »`, `data-slug="${esc(a.slug)}"`, 'btn btn-sm btn-ghost btn-square text-error')}</div>
+  </li>`).join('')}</ul>` : emptyState(state.search || state.filter !== 'all' ? 'Aucun article ne correspond' : 'Votre prochain article commence ici', state.search || state.filter !== 'all' ? 'Essayez une autre recherche ou un autre filtre.' : 'Ajoutez un titre, puis construisez votre récit bloc par bloc.', button('new-article', 'Créer un article', '', 'primary'));
 }
 function newBlock(type) {
   if (type === 'heading') return { type, level: 2, text: '', format: 'markdown' };
@@ -224,33 +282,40 @@ function blockHTML(block, index) {
   const type = block.type;
   let body = '';
   if (type === 'image') {
-    body = `${block.src ? `<img src="${esc(imageURL(block.src))}" alt="${esc(block.alt)}">` : ''}${button('block-image', block.src ? 'Changer l’image' : 'Choisir ou importer une image', `data-index="${index}"`, block.src ? 'small' : 'image-placeholder')}
-      <label>Description de l’image<input data-block="${index}" data-prop="alt" value="${esc(block.alt)}" placeholder="Ce que montre la photo" maxlength="1000"></label><label>Légende <span class="muted">(facultatif)</span><input data-block="${index}" data-prop="caption" value="${esc(block.caption)}" maxlength="2000"></label>`;
+    body = `<div class="grid sm:grid-cols-[minmax(0,14rem)_1fr] gap-4 items-start">${block.src ? `<div class="flex flex-col gap-2"><img class="w-full rounded-box object-cover bg-base-200" src="${esc(imageURL(block.src))}" alt="${esc(block.alt)}">${button('block-image', 'Changer l’image', `data-index="${index}"`, 'small')}</div>` : button('block-image', `${icon('image', 'size-8 opacity-50')}<span>Choisir ou importer une image</span>`, `data-index="${index}"`, 'image-placeholder btn btn-ghost h-36 w-full flex-col border-2 border-dashed border-base-300 font-normal')}
+      <div>${field('Description de l’image', `<input class="input input-sm w-full" data-block="${index}" data-prop="alt" value="${esc(block.alt)}" placeholder="Ce que montre la photo" maxlength="1000">`)}${field('Légende <span class="font-normal opacity-60">(facultatif)</span>', `<input class="input input-sm w-full" data-block="${index}" data-prop="caption" value="${esc(block.caption)}" maxlength="2000">`)}</div></div>`;
   } else if (type === 'gallery') {
-    body = `<p class="field-hint">Ajoutez jusqu’à 50 photos, depuis un album ou toute la médiathèque. Sur le blog, un clic sur une photo l’ouvre en plein écran, avec les flèches pour passer à la suivante.</p><div class="gallery-editor">${(block.images || []).map((image, photo) => `<div class="gallery-entry"><img src="${esc(imageURL(image.src))}" alt=""><div><label>Description de la photo ${photo + 1}<input data-gallery="${index}" data-photo="${photo}" data-photo-field="alt" value="${esc(image.alt)}" maxlength="1000" placeholder="Ce que montre la photo"></label><label>Légende de la photo ${photo + 1}<input data-gallery="${index}" data-photo="${photo}" data-photo-field="caption" value="${esc(image.caption)}" maxlength="2000"></label><div class="actions">${button('gallery-up','↑',`data-index="${index}" data-photo="${photo}" aria-label="Monter la photo ${photo + 1}" ${photo === 0 ? 'disabled' : ''}`,'small')}${button('gallery-down','↓',`data-index="${index}" data-photo="${photo}" aria-label="Descendre la photo ${photo + 1}" ${photo === block.images.length - 1 ? 'disabled' : ''}`,'small')}${button('gallery-remove','Retirer',`data-index="${index}" data-photo="${photo}" aria-label="Retirer la photo ${photo + 1}"`,'small')}</div></div></div>`).join('')}</div>${button('gallery-add','Ajouter des photos / un album',`data-index="${index}"`, 'small')}`;
+    const photos = block.images || [];
+    body = `${hint('Ajoutez jusqu’à 50 photos, depuis un album ou toute la médiathèque. Sur le blog, un clic sur une photo l’ouvre en plein écran, avec les flèches pour passer à la suivante.')}<ul class="@container flex flex-col gap-2 my-3">${photos.map((image, photo) => `<li class="flex gap-3 items-start rounded-box border border-base-300 bg-base-100 p-2.5"><img src="${esc(imageURL(image.src))}" alt="" class="size-20 rounded-field object-cover shrink-0 bg-base-200"><div class="flex-1 min-w-0 grid @xl:grid-cols-2 gap-x-3">${field(`Description <span class="sr-only">de la photo ${photo + 1}</span>`, `<input class="input input-sm w-full" data-gallery="${index}" data-photo="${photo}" data-photo-field="alt" value="${esc(image.alt)}" maxlength="1000" placeholder="Ce que montre la photo">`)}${field(`Légende <span class="sr-only">de la photo ${photo + 1}</span>`, `<input class="input input-sm w-full" data-gallery="${index}" data-photo="${photo}" data-photo-field="caption" value="${esc(image.caption)}" maxlength="2000">`)}</div><div class="join join-vertical shrink-0">${button('gallery-up', '↑', `data-index="${index}" data-photo="${photo}" aria-label="Monter la photo ${photo + 1}" ${photo === 0 ? 'disabled' : ''}`, 'btn btn-xs join-item')}${button('gallery-down', '↓', `data-index="${index}" data-photo="${photo}" aria-label="Descendre la photo ${photo + 1}" ${photo === photos.length - 1 ? 'disabled' : ''}`, 'btn btn-xs join-item')}${iconButton('gallery-remove', 'x', `Retirer la photo ${photo + 1}`, `data-index="${index}" data-photo="${photo}"`, 'btn btn-xs join-item text-error')}</div></li>`).join('')}</ul>${button('gallery-add', `${icon('plus')} Ajouter des photos / un album`, `data-index="${index}"`, 'small')}<span class="text-xs text-base-content/55 ml-2">${photos.length} / 50</span>`;
   } else {
     const value = type === 'list' ? block.items.join('\n') : block.text;
-    body = `<div class="formatbar">${button('format-bold', '<b>G</b>', `data-index="${index}" aria-label="Mettre la sélection en gras"`)}${button('format-italic', '<i>I</i>', `data-index="${index}" aria-label="Mettre la sélection en italique"`)}${button('format-link', 'Lien', `data-index="${index}"`)}<span>Gras, italique et liens visibles dans l’aperçu</span></div>
-      ${type === 'heading' ? `<label class="visually-hidden" for="level-${index}">Niveau du titre</label><select id="level-${index}" data-block="${index}" data-prop="level" class="field"><option value="2" ${block.level === 2 ? 'selected' : ''}>Titre de section (H2)</option><option value="3" ${block.level === 3 ? 'selected' : ''}>Sous-titre (H3)</option><option value="4" ${block.level === 4 ? 'selected' : ''}>Petit titre (H4)</option></select>` : ''}
-      ${type === 'list' ? `<label class="check-label field"><input type="checkbox" data-block="${index}" data-prop="ordered" ${block.ordered ? 'checked' : ''}>Liste numérotée</label>` : ''}
-      <label class="visually-hidden" for="block-text-${index}">${labels[type]} ${index + 1}</label><textarea id="block-text-${index}" data-block="${index}" data-prop="${type === 'list' ? 'items' : 'text'}" class="${type === 'heading' ? 'heading-text' : ''}" placeholder="${type === 'heading' ? 'Votre titre de section…' : type === 'list' ? 'Un élément par ligne…' : type === 'quote' ? 'Votre citation…' : 'Écrivez votre paragraphe…'}" maxlength="${type === 'heading' ? 500 : 20000}">${esc(value)}</textarea>
-      ${type === 'quote' ? `<label>Auteur de la citation <span class="muted">(facultatif)</span><input data-block="${index}" data-prop="author" value="${esc(block.author)}" maxlength="200"></label>` : ''}`;
+    body = `<div class="flex flex-wrap items-center gap-1 mb-2">${button('format-bold', '<b>G</b>', `data-index="${index}" aria-label="Mettre la sélection en gras"`, 'btn btn-xs btn-soft')}${button('format-italic', '<i>I</i>', `data-index="${index}" aria-label="Mettre la sélection en italique"`, 'btn btn-xs btn-soft')}${button('format-link', 'Lien', `data-index="${index}"`, 'btn btn-xs btn-soft')}<span class="text-xs text-base-content/50 ml-2 max-sm:hidden">Gras, italique et liens visibles dans l’aperçu</span></div>
+      <div class="flex flex-wrap gap-3">${type === 'heading' ? `<label class="sr-only" for="level-${index}">Niveau du titre</label><select id="level-${index}" data-block="${index}" data-prop="level" class="select select-sm w-auto mb-2"><option value="2" ${block.level === 2 ? 'selected' : ''}>Titre de section (H2)</option><option value="3" ${block.level === 3 ? 'selected' : ''}>Sous-titre (H3)</option><option value="4" ${block.level === 4 ? 'selected' : ''}>Petit titre (H4)</option></select>` : ''}
+      ${type === 'list' ? `<label class="label text-sm mb-2"><input type="checkbox" class="toggle toggle-sm toggle-primary" data-block="${index}" data-prop="ordered" ${block.ordered ? 'checked' : ''}>Liste numérotée</label>` : ''}</div>
+      <label class="sr-only" for="block-text-${index}">${labels[type]} ${index + 1}</label><textarea id="block-text-${index}" data-block="${index}" data-prop="${type === 'list' ? 'items' : 'text'}" class="textarea w-full leading-relaxed ${type === 'heading' ? 'text-lg font-semibold' : ''} ${type === 'quote' ? 'italic border-l-4 border-l-primary' : ''}" placeholder="${type === 'heading' ? 'Votre titre de section…' : type === 'list' ? 'Un élément par ligne…' : type === 'quote' ? 'Votre citation…' : 'Écrivez votre paragraphe…'}" maxlength="${type === 'heading' ? 500 : 20000}">${esc(value)}</textarea>
+      ${type === 'quote' ? field('Auteur de la citation <span class="font-normal opacity-60">(facultatif)</span>', `<input class="input input-sm w-full" data-block="${index}" data-prop="author" value="${esc(block.author)}" maxlength="200">`) : ''}`;
   }
-  return `<section class="block" data-block-card="${index}" aria-label="${labels[type]} ${index + 1}"><div class="block-head"><div class="block-type"><span>${String(index + 1).padStart(2,'0')}</span><label class="visually-hidden" for="block-type-${index}">Type du bloc ${index + 1}</label><select id="block-type-${index}" data-block="${index}" data-prop="type">${Object.entries(labels).map(([value,label]) => `<option value="${value}" ${type === value ? 'selected' : ''}>${label}</option>`).join('')}</select></div><div class="block-controls">${button('block-up', '↑', `data-index="${index}" aria-label="Monter le bloc ${index + 1}" ${index === 0 ? 'disabled' : ''}`)}${button('block-down', '↓', `data-index="${index}" aria-label="Descendre le bloc ${index + 1}" ${index === state.editor.content.length - 1 ? 'disabled' : ''}`)}${button('block-copy', '⧉', `data-index="${index}" aria-label="Dupliquer le bloc ${index + 1}"`)}${button('block-delete', '×', `data-index="${index}" aria-label="Supprimer le bloc ${index + 1}"`)}</div></div><div class="block-body">${body}</div></section>`;
+  return `<section class="card bg-base-100 border border-base-300" data-block-card="${index}" aria-label="${labels[type]} ${index + 1}"><div class="flex items-center justify-between gap-2 px-4 py-2 border-b border-base-300 bg-base-200/40 rounded-t-box"><div class="flex items-center gap-2"><span class="text-xs tabular-nums text-base-content/50">${String(index + 1).padStart(2,'0')}</span><label class="sr-only" for="block-type-${index}">Type du bloc ${index + 1}</label><select id="block-type-${index}" data-block="${index}" data-prop="type" class="select select-ghost select-sm w-auto font-medium">${Object.entries(labels).map(([value,label]) => `<option value="${value}" ${type === value ? 'selected' : ''}>${label}</option>`).join('')}</select></div><div class="flex gap-0.5">${button('block-up', '↑', `data-index="${index}" aria-label="Monter le bloc ${index + 1}" title="Monter" ${index === 0 ? 'disabled' : ''}`, 'btn btn-ghost btn-xs btn-square')}${button('block-down', '↓', `data-index="${index}" aria-label="Descendre le bloc ${index + 1}" title="Descendre" ${index === state.editor.content.length - 1 ? 'disabled' : ''}`, 'btn btn-ghost btn-xs btn-square')}${iconButton('block-copy', 'copy', `Dupliquer le bloc ${index + 1}`, `data-index="${index}"`)}${iconButton('block-delete', 'trash', `Supprimer le bloc ${index + 1}`, `data-index="${index}"`, 'btn btn-ghost btn-xs btn-square text-error')}</div></div><div class="card-body p-4 gap-1">${body}</div></section>`;
 }
 function renderEditor() {
   const a = state.editor;
-  workspace.innerHTML = `<a class="back-link" href="#/articles">← Tous les articles</a><div class="page-heading editor-heading"><div><h1>${state.original ? 'Modifier l’article' : 'Nouvel article'}</h1><div class="save-state" id="save-state">${state.dirty ? 'Saisie récupérée · Modifications non enregistrées' : state.original ? 'Toutes les modifications sont enregistrées' : 'Un espace pour votre prochain récit'}</div></div><div class="actions">${button('preview', 'Aperçu')}${button('save-article', 'Enregistrer', '', 'primary')}</div></div>
-    <div class="editor-grid"><div><div class="panel"><label class="field">Titre de l’article<input class="title-input" id="article-title" data-field="title" value="${esc(a.title)}" placeholder="Donnez un titre à votre récit" maxlength="250" required></label><label class="field">Résumé<textarea data-field="excerpt" placeholder="Quelques lignes pour donner envie de lire l’article…" maxlength="1000">${esc(a.excerpt)}</textarea></label><p class="field-hint">Le résumé apparaît sur l’accueil et dans la liste des articles.</p></div>
-    <div class="editor-content-title"><h2>Le contenu</h2><span>Construisez votre article par blocs</span></div><div id="blocks"></div><div class="add-block"><span>AJOUTER À VOTRE RÉCIT</span><div class="actions">${[['paragraph','＋ Paragraphe'],['heading','Titre de section'],['image','Image'],['gallery','Galerie photo'],['list','Liste'],['quote','Citation']].map(([value,label]) => button('add-block', label, `data-type="${value}"`)).join('')}</div></div><div id="word-count" class="word-count"></div></div>
-    <aside class="editor-aside"><div class="panel"><h2>Enregistrement</h2><label class="field">Présence sur le site<select data-field="status"><option value="draft" ${a.status === 'draft' ? 'selected' : ''}>Brouillon privé</option><option value="published" ${a.status === 'published' ? 'selected' : ''}>Dans le blog</option></select></label><label class="field">Date de l’article<input type="datetime-local" data-field="date" value="${esc(a.date.slice(0,16).length === 10 ? a.date + 'T12:00' : a.date.slice(0,16))}" required></label>${publicationFields(a)}<label class="field">Auteur<input data-field="author" value="${esc(a.author)}" maxlength="150" required></label><label class="check-label"><input type="checkbox" data-field="featured" ${a.featured ? 'checked' : ''}>Mettre à la une</label><p class="field-hint">Un seul article à la une. Le précédent restera dans la liste des articles.</p></div>
-    <div class="panel"><h2>Image de couverture</h2><div id="cover-preview">${coverHTML(a.image)}</div><div class="actions">${button('choose-cover', 'Choisir une image', '', 'small')}${button('remove-cover', 'Retirer', `id="remove-cover" ${!a.image ? 'disabled' : ''}`, 'small')}</div><p class="field-hint">Choisissez une photo de la médiathèque ou importez-la depuis votre ordinateur.</p></div>
-    <div class="panel"><h2>Classement et partage</h2><label class="field">Catégorie<input data-field="category" value="${esc(a.category || '')}" maxlength="80" placeholder="Photographie animalière"></label><label class="field">Mots-clés<input data-field="tags" value="${esc((a.tags || []).join(', '))}" placeholder="nature, forêt, photographie"></label><p class="field-hint">Séparez les mots-clés par une virgule.</p><div class="actions">${button('share-preview','Aperçu du partage','','small')}${button('story-open','Créer une story','','small')}${button('carousel-open','Créer un carrousel','','small')}</div></div>
-    <div class="panel"><label>Adresse de l’article<input id="article-slug" data-field="slug" value="${esc(a.slug)}" pattern="[a-zA-Z0-9]+(-[a-zA-Z0-9]+)*" ${state.original ? 'readonly' : ''} maxlength="100" placeholder="mon-article"></label><p class="field-hint">${state.original ? 'Cette adresse reste fixe pour conserver les liens vers votre article.' : 'Générée à partir du titre. Vous pouvez la modifier avant le premier enregistrement.'}</p>${button('discard-editor', 'Abandonner les modifications', '', 'text-button')}</div>
-    <p class="tip"><strong>Un titre au milieu du texte ?</strong><br>Ajoutez un bloc « Titre de section ». Utilisez les flèches pour le placer avant le paragraphe concerné.</p></aside></div>`;
+  const blockTypes = [['paragraph','Paragraphe','text'],['heading','Titre de section','heading'],['image','Image','image'],['gallery','Galerie photo','gallery'],['list','Liste','list'],['quote','Citation','quote']];
+  workspace.innerHTML = `<a class="btn btn-ghost btn-sm -ml-3 mb-2" href="#/articles">${icon('arrowLeft')} Tous les articles</a>
+    <div class="sticky top-16 z-20 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 py-3 mb-6 bg-base-200/90 backdrop-blur border-b border-base-300 flex flex-wrap items-center justify-between gap-3"><div><h1 class="text-2xl font-semibold tracking-tight">${state.original ? 'Modifier l’article' : 'Nouvel article'}</h1><p class="text-sm text-base-content/60" id="save-state" role="status">${state.dirty ? 'Saisie récupérée · Modifications non enregistrées' : state.original ? 'Toutes les modifications sont enregistrées' : 'Un espace pour votre prochain récit'}</p></div><div class="flex gap-2">${button('preview', `${icon('eye')} Aperçu`, '', 'btn btn-ghost')}${button('save-article', `${icon('save')} Enregistrer`, '', 'primary')}</div></div>
+    <div class="grid lg:grid-cols-[minmax(0,1fr)_20rem] gap-6 items-start"><div class="flex flex-col gap-4 min-w-0">
+    ${panel('', `${field('Titre de l’article', `<input class="input input-lg w-full font-semibold" id="article-title" data-field="title" value="${esc(a.title)}" placeholder="Donnez un titre à votre récit" maxlength="250" required>`)}${field('Résumé', `<textarea class="textarea w-full" rows="3" data-field="excerpt" placeholder="Quelques lignes pour donner envie de lire l’article…" maxlength="1000">${esc(a.excerpt)}</textarea>`)}${hint('Le résumé apparaît sur l’accueil et dans la liste des articles.')}`)}
+    <div class="flex items-end justify-between mt-2"><h2 class="text-lg font-semibold">Le contenu</h2><span id="word-count" class="text-xs text-base-content/55"></span></div>
+    <div id="blocks" class="flex flex-col gap-4"></div>
+    <div class="card bg-base-100 border border-dashed border-base-300"><div class="card-body p-4 gap-2"><p class="text-xs font-semibold tracking-wider text-base-content/55">AJOUTER À VOTRE RÉCIT</p><div class="flex flex-wrap gap-2">${blockTypes.map(([value, label, name]) => button('add-block', `${icon(name)} ${label}`, `data-type="${value}"`, 'btn btn-sm btn-soft')).join('')}</div></div></div></div>
+    <aside class="flex flex-col gap-4 lg:sticky lg:top-36">
+    ${panel('Enregistrement', `${field('Présence sur le site', `<select class="select w-full" data-field="status"><option value="draft" ${a.status === 'draft' ? 'selected' : ''}>Brouillon privé</option><option value="published" ${a.status === 'published' ? 'selected' : ''}>Dans le blog</option></select>`)}${field('Date de l’article', `<input class="input w-full" type="datetime-local" data-field="date" value="${esc(a.date.slice(0,16).length === 10 ? a.date + 'T12:00' : a.date.slice(0,16))}" required>`)}${publicationFields(a)}${field('Auteur', `<input class="input w-full" data-field="author" value="${esc(a.author)}" maxlength="150" required>`)}<label class="label text-sm text-base-content mt-2"><input type="checkbox" class="toggle toggle-sm toggle-primary" data-field="featured" ${a.featured ? 'checked' : ''}>Mettre à la une</label>${hint('Un seul article à la une. Le précédent restera dans la liste des articles.')}`)}
+    ${panel('Image de couverture', `<div id="cover-preview">${coverHTML(a.image)}</div><div class="flex gap-2 mt-2">${button('choose-cover', 'Choisir une image', '', 'small')}${button('remove-cover', 'Retirer', `id="remove-cover" ${!a.image ? 'disabled' : ''}`, 'btn btn-sm btn-ghost')}</div>${hint('Choisissez une photo de la médiathèque ou importez-la depuis votre ordinateur.')}`)}
+    ${panel('Classement et partage', `${field('Catégorie', `<input class="input w-full" data-field="category" value="${esc(a.category || '')}" maxlength="80" placeholder="Photographie animalière">`)}${field('Mots-clés', `<input class="input w-full" data-field="tags" value="${esc((a.tags || []).join(', '))}" placeholder="nature, forêt, photographie">`)}${hint('Séparez les mots-clés par une virgule.')}<div class="flex flex-wrap gap-2 mt-2">${button('share-preview', `${icon('share')} Partage`, '', 'small')}${button('story-open', 'Story', '', 'small')}${button('carousel-open', 'Carrousel', '', 'small')}</div>`)}
+    ${panel('', `${field('Adresse de l’article', `<input class="input w-full font-mono text-sm" id="article-slug" data-field="slug" value="${esc(a.slug)}" pattern="[a-zA-Z0-9]+(-[a-zA-Z0-9]+)*" ${state.original ? 'readonly' : ''} maxlength="100" placeholder="mon-article">`)}${hint(state.original ? 'Cette adresse reste fixe pour conserver les liens vers votre article.' : 'Générée à partir du titre. Vous pouvez la modifier avant le premier enregistrement.')}<div class="mt-2">${button('discard-editor', 'Abandonner les modifications', '', 'btn btn-ghost btn-sm text-error')}</div>`)}
+    <div role="note" class="alert alert-info alert-soft text-sm items-start"><span><strong>Un titre au milieu du texte ?</strong><br>Ajoutez un bloc « Titre de section ». Utilisez les flèches pour le placer avant le paragraphe concerné.</span></div></aside></div>`;
   renderBlocks(); updateWordCount(); updatePublicationHint();
 }
-function coverHTML(value) { return value ? `<img class="cover" src="${esc(imageURL(value))}" alt="Image de couverture">` : '<div class="cover cover-placeholder">Votre image de couverture</div>'; }
+function coverHTML(value) { return value ? `<img class="w-full aspect-video object-cover rounded-box bg-base-200" src="${esc(imageURL(value))}" alt="Image de couverture">` : `<div class="w-full aspect-video rounded-box border-2 border-dashed border-base-300 grid place-items-center text-base-content/40">${icon('image', 'size-8')}<span class="sr-only">Aucune image de couverture</span></div>`; }
 function renderBlocks(focusIndex = null) {
   $('#blocks').innerHTML = state.editor.content.map(blockHTML).join('');
   $$('#blocks textarea').forEach(autosize);
@@ -452,7 +517,7 @@ function renderCarouselPages() {
   $('#carousel-count').textContent = `${carouselState.slides.length} / ${BlogCarousel.MAX_SLIDES}`;
   $('#carousel-pages').innerHTML = carouselState.slides.map((page, index) => {
     const label = page.title || page.text.slice(0, 45) || (page.type === 'text' ? 'Texte' : page.type === 'cover' ? 'Couverture' : 'Photo');
-    return `<button type="button" data-carousel="select" data-page="${index}" title="${esc(label)}" aria-label="Page ${index + 1} : ${esc(label)}" aria-pressed="${index === carouselState.current}"><span>${String(index + 1).padStart(2, '0')}</span>${page.image && page.type !== 'text' ? `<img src="${esc(imageURL(page.image))}" alt="">` : '<span class="carousel-text-mark" aria-hidden="true">Aa</span>'}<small>${esc(label)}</small></button>`;
+    return `<button type="button" data-carousel="select" data-page="${index}" title="${esc(label)}" aria-label="Page ${index + 1} : ${esc(label)}" aria-pressed="${index === carouselState.current}" class="shrink-0 w-28 rounded-box border-2 p-1.5 text-left transition-colors cursor-pointer ${index === carouselState.current ? 'border-primary bg-primary/10' : 'border-base-300 bg-base-100 hover:border-base-content/30'}"><span class="text-[11px] tabular-nums text-base-content/55">${String(index + 1).padStart(2, '0')}</span>${page.image && page.type !== 'text' ? `<img src="${esc(imageURL(page.image))}" alt="" class="w-full h-14 object-cover rounded-field my-1">` : '<span class="grid place-items-center h-14 my-1 rounded-field bg-base-200 font-semibold text-xl" aria-hidden="true">Aa</span>'}<small class="block text-xs leading-tight line-clamp-2">${esc(label)}</small></button>`;
   }).join('');
   if (hadFocus) $(`[data-page="${carouselState.current}"]`, pages)?.focus({ preventScroll: true });
 }
@@ -635,28 +700,30 @@ function visibleMedia() {
 function renderMedia() {
   const album = state.albums.albums.find(item => item.id === state.mediaAlbum);
   workspace.innerHTML = pageHeading('VOTRE COLLECTION', 'La médiathèque', 'Classez vos photos par reportage ou par projet.',
-    button('refresh-media', 'Actualiser', '', 'small') + button('album-new', 'Nouvel album') + button('upload', 'Importer des images', '', 'primary')) +
-    `<section class="album-bar"><label>Album<select id="media-album">${albumOptions(state.mediaAlbum)}</select></label><div><p>${album ? `${album.images.length} image(s) dans cet album. Les imports y seront ajoutés.` : 'Une photo peut appartenir à plusieurs albums.'}</p><div class="actions">${album ? button('album-rename', 'Renommer', '', 'small') + button('album-delete', 'Supprimer l’album', '', 'small') : ''}</div></div></section>
-    <div class="dropzone" id="media-drop"><div><strong>Glissez vos images ici</strong><p>JPG, PNG, WebP, GIF, AVIF, SVG ou ICO · 20 Mo par fichier</p></div>${button('upload', 'Choisir des fichiers')}</div><div class="filters"><div class="tabs">${[['all','Toutes les images'],['used','Utilisées'],['unused','Non utilisées']].map(([value,label]) => button('filter-media',label,`data-value="${value}" aria-pressed="${state.mediaFilter === value}"`)).join('')}</div><label class="search"><span class="visually-hidden">Rechercher une image</span><input id="media-search" type="search" placeholder="Rechercher une image…" value="${esc(state.mediaSearch)}"></label></div><div id="media-selection-bar" class="selection-bar"></div><div id="media-results"></div><p class="footnote">Les albums sont un classement dans le gestionnaire. Supprimer un album conserve ses photos et les galeries des articles.</p>`;
+    button('refresh-media', `${icon('refresh')} Actualiser`, '', 'btn btn-ghost') + button('album-new', `${icon('folder')} Nouvel album`, '', 'btn btn-ghost') + button('upload', `${icon('upload')} Importer des images`, '', 'primary')) +
+    `${panel('', `<div class="flex flex-wrap items-end gap-4"><label class="fieldset py-0"><span class="fieldset-legend">Album</span><select id="media-album" class="select">${albumOptions(state.mediaAlbum)}</select></label><p class="text-sm text-base-content/65 flex-1 min-w-48 pb-2">${album ? `${album.images.length} image(s) dans cet album. Les imports y seront ajoutés.` : 'Une photo peut appartenir à plusieurs albums.'}</p>${album ? `<div class="flex gap-2 pb-1">${button('album-rename', 'Renommer', '', 'small')}${button('album-delete', 'Supprimer l’album', '', 'btn btn-sm btn-ghost text-error')}</div>` : ''}</div>`)}
+    <div class="dropzone rounded-box border-2 border-dashed border-base-300 bg-base-100/50 p-6 my-6 flex flex-wrap items-center justify-between gap-4 transition-colors" id="media-drop"><div class="flex items-center gap-4">${icon('upload', 'size-7 text-base-content/40')}<div><strong>Glissez vos images ici</strong><p class="text-sm text-base-content/60">JPG, PNG, WebP, GIF, AVIF, SVG ou ICO · 20 Mo par fichier</p></div></div>${button('upload', 'Choisir des fichiers', '', 'btn btn-ghost')}</div>
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-3">${tabs('filter-media', state.mediaFilter, [['all','Toutes les images'],['used','Utilisées'],['unused','Non utilisées']], 'Filtrer les images')}${searchField('media-search', 'Rechercher une image', state.mediaSearch)}</div>
+    <div id="media-selection-bar" class="flex flex-wrap items-center justify-between gap-2 rounded-box bg-base-100 border border-base-300 px-4 py-2 mb-4"></div><div id="media-results"></div><p class="text-xs text-base-content/55 mt-6">Les albums sont un classement dans le gestionnaire. Supprimer un album conserve ses photos et les galeries des articles.</p>`;
   renderMediaResults();
 }
 function mediaCards(items, picker = false) {
   const multiple = picker && state.picker?.multiple, selected = picker ? state.picker?.selected : state.mediaSelection;
-  return items.map(item => `<article class="media-card ${selected?.has(item.path) ? 'selected' : ''}"><button class="media-thumb-button" data-action="${picker ? 'pick-image' : 'media-detail'}" data-path="${esc(item.path)}" ${multiple ? `aria-pressed="${selected.has(item.path)}"` : ''} aria-label="${picker ? 'Choisir' : 'Gérer'} ${esc(item.name)}"><img loading="lazy" src="${esc(imageURL(item.path))}?v=${item.revision.slice(0,10)}" alt="">${multiple && selected.has(item.path) ? `<span class="selection-number">${[...selected].indexOf(item.path) + 1}</span>` : ''}</button><div class="media-info"><h3 title="${esc(item.name)}">${esc(item.name)}</h3><p><span>${formatSize(item.size)}</span><span class="${item.usedBy.length ? 'used' : ''}">${item.usedBy.length ? 'Utilisée' : 'Non utilisée'}</span></p>${!picker ? `<label class="check-label media-select"><input type="checkbox" data-media-select="${esc(item.path)}" ${selected.has(item.path) ? 'checked' : ''}>Sélectionner<span class="visually-hidden"> ${esc(item.name)}</span></label>` : ''}</div></article>`).join('');
+  return items.map(item => `<article class="media-card card card-sm bg-base-100 border overflow-hidden ${selected?.has(item.path) ? 'border-primary ring-2 ring-primary/40' : 'border-base-300'}"><figure class="relative bg-base-200 aspect-[4/3]"><button type="button" class="size-full cursor-pointer" data-action="${picker ? 'pick-image' : 'media-detail'}" data-path="${esc(item.path)}" ${multiple ? `aria-pressed="${selected.has(item.path)}"` : ''} aria-label="${picker ? 'Choisir' : 'Gérer'} ${esc(item.name)}"><img loading="lazy" class="size-full object-cover" src="${esc(imageURL(item.path))}?v=${item.revision.slice(0,10)}" alt=""></button>${multiple && selected.has(item.path) ? `<span class="badge badge-primary absolute top-2 right-2 pointer-events-none">${[...selected].indexOf(item.path) + 1}</span>` : ''}</figure><div class="card-body gap-1"><h3 class="text-sm font-medium truncate" title="${esc(item.name)}">${esc(item.name)}</h3><p class="flex justify-between text-xs text-base-content/60"><span>${formatSize(item.size)}</span><span class="${item.usedBy.length ? 'text-success' : ''}">${item.usedBy.length ? 'Utilisée' : 'Non utilisée'}</span></p>${!picker ? `<label class="label text-xs mt-1"><input type="checkbox" class="checkbox checkbox-xs checkbox-primary" data-media-select="${esc(item.path)}" ${selected.has(item.path) ? 'checked' : ''}>Sélectionner<span class="sr-only"> ${esc(item.name)}</span></label>` : ''}</div></article>`).join('');
 }
 function renderMediaSelection() {
   const count = state.mediaSelection.size, album = state.albums.albums.find(item => item.id === state.mediaAlbum);
-  $('#media-selection-bar').innerHTML = `<span role="status">${count} image(s) sélectionnée(s)</span><div class="actions">${button('media-select-all', 'Sélectionner les résultats', '', 'small')}${button('media-clear', 'Tout désélectionner', count ? '' : 'disabled', 'small')}${button('album-assign', 'Ajouter à un album', count ? '' : 'disabled', 'small')}${album ? button('album-remove-images', 'Retirer de cet album', count ? '' : 'disabled', 'small') : ''}</div>`;
+  $('#media-selection-bar').innerHTML = `<span role="status" class="text-sm ${count ? 'font-medium' : 'text-base-content/60'}">${count ? `${count} image(s) sélectionnée(s)` : 'Aucune image sélectionnée'}</span><div class="flex flex-wrap gap-1">${button('media-select-all', 'Sélectionner les résultats', '', 'btn btn-ghost btn-xs')}${button('media-clear', 'Tout désélectionner', count ? '' : 'disabled', 'btn btn-ghost btn-xs')}${button('album-assign', 'Ajouter à un album', count ? '' : 'disabled', 'btn btn-xs btn-primary')}${album ? button('album-remove-images', 'Retirer de cet album', count ? '' : 'disabled', 'btn btn-xs') : ''}</div>`;
 }
 function renderMediaResults(reset = true) {
   if (reset) mediaLimit = MEDIA_BATCH;
   const items = visibleMedia();
-  $('#media-results').innerHTML = items.length ? `<div class="media-grid">${mediaCards(items.slice(0, mediaLimit))}</div><div class="media-more"><p role="status">${Math.min(mediaLimit, items.length)} image(s) affichée(s) sur ${items.length}</p>${items.length > mediaLimit ? button('media-more', 'Afficher plus d’images') : ''}</div>` : '<div class="empty"><h2>Aucune image dans cette sélection</h2><p>Importez une image ou changez les filtres.</p></div>';
+  $('#media-results').innerHTML = items.length ? `<div class="media-grid grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-4">${mediaCards(items.slice(0, mediaLimit))}</div><div class="flex flex-col items-center gap-2 mt-6"><p role="status" class="text-sm text-base-content/60">${Math.min(mediaLimit, items.length)} image(s) affichée(s) sur ${items.length}</p>${items.length > mediaLimit ? button('media-more', 'Afficher plus d’images') : ''}</div>` : emptyState('Aucune image dans cette sélection', 'Importez une image ou changez les filtres.');
   renderMediaSelection();
 }
 function albumForm(rename = false) {
   const album = rename ? state.albums.albums.find(item => item.id === state.mediaAlbum) : null;
-  openModal(`<div class="dialog-header"><h2 id="modal-title">${album ? 'Renommer l’album' : 'Nouvel album'}</h2></div><label>Nom de l’album<input id="album-name" maxlength="100" required value="${esc(album?.name || '')}" placeholder="Nom du reportage ou du projet"></label>${!album && state.mediaSelection.size ? `<p class="field-hint">Les ${state.mediaSelection.size} images sélectionnées seront ajoutées à cet album.</p>` : ''}<div class="dialog-footer">${button('cancel-dialog','Annuler')}${button('album-save', album ? 'Enregistrer' : 'Créer l’album', `data-id="${album?.id || ''}"`, 'primary')}</div>`);
+  openModal(`${modalHeader(album ? 'Renommer l’album' : 'Nouvel album')}${field('Nom de l’album', `<input id="album-name" class="input w-full" maxlength="100" required value="${esc(album?.name || '')}" placeholder="Nom du reportage ou du projet">`)}${!album && state.mediaSelection.size ? hint(`Les ${state.mediaSelection.size} images sélectionnées seront ajoutées à cet album.`) : ''}${modalActions(button('cancel-dialog','Annuler','','btn btn-ghost') + button('album-save', album ? 'Enregistrer' : 'Créer l’album', `data-id="${album?.id || ''}"`, 'primary'))}`, 'max-w-md');
   $('#album-name').focus();
 }
 async function saveAlbumList(albums) {
@@ -665,7 +732,7 @@ async function saveAlbumList(albums) {
 async function chooseImage(callback) { return chooseImages(paths => callback(paths[0]), { multiple: false }); }
 async function chooseImages(callback, { multiple = true, max = 50 } = {}) {
   await loadMedia();
-  openModal(`<div class="dialog-header"><h2 id="modal-title">${multiple ? 'Choisir des photos' : 'Choisir une image'}</h2>${button('cancel-dialog', 'Fermer')}</div><div class="filters"><label class="search"><span class="visually-hidden">Rechercher dans la médiathèque</span><input id="picker-search" type="search" placeholder="Rechercher une image…"></label>${button('upload', 'Importer une image', '', 'primary')}</div><label>Album<select id="picker-album">${albumOptions()}</select></label><div id="picker-results" class="media-grid picker-grid"></div>${multiple ? `<div class="picker-footer"><p id="picker-count" role="status"></p><div class="actions">${button('picker-select-all', 'Sélectionner les résultats', '', 'small')}${button('picker-clear', 'Tout désélectionner', '', 'small')}${button('picker-confirm', 'Insérer la sélection', 'disabled', 'primary')}</div></div>` : '<p class="field-hint">Cliquez sur une image pour l’insérer.</p>'}`, 'image-picker');
+  openModal(`${modalHeader(multiple ? 'Choisir des photos' : 'Choisir une image', true, multiple ? 'L’ordre suit votre sélection.' : 'Cliquez sur une image pour l’insérer.')}<div class="flex flex-wrap items-end gap-3 mb-4"><label class="fieldset py-0"><span class="fieldset-legend pt-0">Album</span><select id="picker-album" class="select select-sm">${albumOptions()}</select></label><div class="flex-1">${searchField('picker-search', 'Rechercher une image')}</div>${button('upload', `${icon('upload')} Importer`, '', 'btn btn-sm btn-primary')}</div><div id="picker-results" class="grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3 max-h-[50vh] overflow-auto p-1"></div>${multiple ? `<div class="flex flex-wrap items-center justify-between gap-3 border-t border-base-300 mt-4 pt-4"><p id="picker-count" role="status" class="text-sm text-base-content/65"></p><div class="flex flex-wrap gap-2">${button('picker-select-all', 'Tout sélectionner', '', 'btn btn-sm btn-ghost')}${button('picker-clear', 'Désélectionner', '', 'btn btn-sm btn-ghost')}${button('picker-confirm', 'Insérer la sélection', 'disabled', 'btn btn-sm btn-primary')}</div></div>` : ''}`, 'max-w-5xl');
   state.picker = { callback, multiple, max, selected: new Set() };
   renderPicker();
 }
@@ -677,10 +744,10 @@ function renderPicker(reset = true) {
   const focusedPath = $('#picker-results').contains(document.activeElement) ? document.activeElement.dataset.path : null;
   if (reset) pickerLimit = MEDIA_BATCH;
   const items = pickerItems();
-  $('#picker-results').innerHTML = items.length ? mediaCards(items.slice(0, pickerLimit),true) + (items.length > pickerLimit ? `<div class="media-more">${button('picker-more', 'Afficher plus d’images')}</div>` : '') : '<p class="muted">Aucune image. Vous pouvez en importer une.</p>';
+  $('#picker-results').innerHTML = items.length ? mediaCards(items.slice(0, pickerLimit),true) + (items.length > pickerLimit ? `<div class="col-span-full flex justify-center py-2">${button('picker-more', 'Afficher plus d’images', '', 'small')}</div>` : '') : '<p class="col-span-full text-base-content/60 py-10 text-center">Aucune image. Vous pouvez en importer une.</p>';
   if (focusedPath) $$('#picker-results [data-path]').find(item => item.dataset.path === focusedPath)?.focus({ preventScroll: true });
   if (state.picker.multiple) {
-    $('#picker-count').textContent = `${state.picker.selected.size} / ${state.picker.max} photo(s) sélectionnée(s). L’ordre suit votre sélection.`;
+    $('#picker-count').textContent = `${state.picker.selected.size} / ${state.picker.max} photo(s) sélectionnée(s)`;
     $('[data-action="picker-confirm"]').disabled = !state.picker.selected.size;
   }
 }
@@ -688,7 +755,7 @@ function mediaDetail(relative) {
   const item = state.media.find(m => m.path === relative);
   if (!item) return;
   state.selectedMedia = item;
-  openModal(`<div class="dialog-header"><h2 id="modal-title">${esc(item.name)}</h2>${button('cancel-dialog', 'Fermer')}</div><img class="media-detail-image" src="${esc(imageURL(item.path))}?v=${item.revision}" alt="${esc(item.name)}"><div class="media-details"><p>${formatSize(item.size)} · ${esc(item.path)}</p><h3>Utilisation</h3>${item.usedBy.length ? `<ul>${item.usedBy.map(name => `<li>${esc(name)}</li>`).join('')}</ul>` : '<p>Cette image n’est utilisée dans aucun article ni réglage.</p>'}</div><div class="dialog-footer">${button('delete-image', 'Supprimer', item.usedBy.length ? 'disabled title="Cette image est utilisée"' : '', 'danger')}${button('copy-path', 'Copier le chemin')}${button('replace-image', 'Remplacer l’image', '', 'primary')}</div><p class="field-hint">Le remplacement conserve le nom et le format du fichier. L’ancienne image reste dans les sauvegardes.</p>`);
+  openModal(`${modalHeader(esc(item.name), true, `${formatSize(item.size)} · ${esc(item.path)}`)}<img class="w-full max-h-[55vh] object-contain rounded-box bg-base-200" src="${esc(imageURL(item.path))}?v=${item.revision}" alt="${esc(item.name)}"><div class="mt-5"><h3 class="font-medium mb-2">Utilisation</h3>${item.usedBy.length ? `<ul class="list bg-base-200/50 rounded-box text-sm">${item.usedBy.map(name => `<li class="list-row py-2">${esc(name)}</li>`).join('')}</ul>` : '<p class="text-sm text-base-content/65">Cette image n’est utilisée dans aucun article ni réglage.</p>'}</div><p class="text-xs text-base-content/55 mt-4">Le remplacement conserve le nom et le format du fichier. L’ancienne image reste dans les sauvegardes.</p>${modalActions(button('delete-image', `${icon('trash')} Supprimer`, item.usedBy.length ? 'disabled title="Cette image est utilisée"' : '', 'btn btn-ghost text-error sm:mr-auto') + button('copy-path', 'Copier le chemin') + button('replace-image', 'Remplacer l’image', '', 'primary'))}`, 'max-w-3xl');
 }
 async function uploadFiles(files, replace = null) {
   if (!files.length) return;
@@ -714,50 +781,58 @@ async function uploadFiles(files, replace = null) {
 }
 
 function welcomePreview(value) {
-  return value ? `<img class="cover" src="${esc(imageURL(value))}" alt="Photo actuelle de la page d’entrée">` : '<div class="cover cover-placeholder">Aucune photo : fond sombre</div>';
+  return value ? `<img class="w-full aspect-video object-cover rounded-box" src="${esc(imageURL(value))}" alt="Photo actuelle de la page d’entrée">` : '<div class="w-full aspect-video rounded-box bg-neutral text-neutral-content/70 grid place-items-center text-sm">Aucune photo : fond sombre</div>';
 }
 
 function renderSettings() {
   const s = state.settings;
-  const field = (key,label,limit=500,type='text') => `<label class="field">${label}<input type="${type}" data-setting="${key}" value="${esc(s[key])}" maxlength="${limit}" ${['title','author'].includes(key) ? 'required' : ''}></label>`;
-  workspace.innerHTML = pageHeading('L’IDENTITÉ DU SITE', 'Le blog', 'Vos textes de présentation et les visuels qui signent votre blog.', button('save-settings','Enregistrer les réglages','','primary')) +
-    `<div class="settings-grid"><div><section class="panel"><h2>Identité et présentation</h2>${field('title','Nom du blog')}<label class="field">Description du blog<textarea data-setting="description" maxlength="500">${esc(s.description)}</textarea></label><div class="form-grid">${field('author','Nom de l’auteur')}${field('role','Rôle ou activité')}</div><label class="field">Présentation dans la fiche auteur<textarea data-setting="bio" maxlength="3000">${esc(s.bio)}</textarea></label>${field('footer','Texte du pied de page')}${field('siteUrl','Adresse publique du blog',500,'url')}<p class="field-hint">Cette adresse est utilisée pour les liens de partage. Elle doit commencer par https://.</p></section><section class="panel"><h2>Page À propos</h2>${field('aboutTitle','Titre de la page')}${field('aboutSubtitle','Sous-titre')}<label class="field">Présentation<textarea data-setting="aboutIntro" maxlength="10000">${esc(s.aboutIntro)}</textarea></label>${field('aboutJourneyTitle','Titre du parcours')}<label class="field">Parcours<textarea data-setting="aboutJourney" maxlength="10000">${esc(s.aboutJourney)}</textarea></label>${field('aboutContactTitle','Titre du contact')}<label class="field">Texte de contact<textarea data-setting="aboutContact" maxlength="10000">${esc(s.aboutContact)}</textarea></label><p class="field-hint">Séparez les paragraphes par une ligne vide. Le portrait et les liens se règlent sur cette page.</p><a class="button small" href="/a-propos.html" target="_blank" rel="noopener">Voir la page enregistrée ↗</a></section><section class="panel"><h2>Liens de contact</h2>${field('email','Adresse email',500,'email')}${field('instagram','Lien Instagram',500,'url')}${field('github','Lien des projets',500,'url')}<p class="field-hint">Ces liens sont affichés sur la page À propos. Laissez un champ vide pour masquer le lien correspondant.</p></section></div>
-    <div><section class="panel"><h2>Page d’entrée</h2><div id="welcome-preview">${welcomePreview(s.welcomeImage)}</div><div class="actions">${button('setting-image','Choisir la photo','data-key="welcomeImage"','small')}${s.welcomeImage ? button('clear-welcome-image','Retirer','','small') : ''}</div><label class="field" style="margin-top:18px">Phrase d’accueil<textarea data-setting="welcomeText" maxlength="300" style="min-height:70px">${esc(s.welcomeText)}</textarea></label><p class="field-hint">Cet écran s’affiche avant l’accueil, à la première visite. La photo choisie sera publiée avec le site.</p></section><section class="panel"><h2>Les visuels du blog</h2><div class="settings-images"><div><label>Portrait de l’auteur</label><img id="setting-avatar-preview" src="${esc(imageURL(s.avatar))}" alt="Portrait actuel">${button('setting-image','Changer le portrait','data-key="avatar"')}</div><div><label>Icône du navigateur</label><img id="setting-favicon-preview" src="${esc(imageURL(s.favicon))}" alt="Icône actuelle">${button('setting-image','Changer l’icône','data-key="favicon"')}</div></div><p class="field-hint">Le portrait est utilisé dans la fiche auteur et sur la page À propos. Pour l’icône, choisissez une image carrée.</p></section><section class="panel"><h2>Préparer la mise en ligne</h2><p class="field-hint">Téléchargez les fichiers publics du blog dans une archive ZIP. Les brouillons, le gestionnaire et les sauvegardes restent sur cet ordinateur.</p><div class="actions" style="margin-top:18px">${button('export','Exporter le site')}</div><div class="about-preview">Enregistrer met à jour les fichiers locaux. L’archive peut ensuite être envoyée à votre hébergeur.</div></section>${schedulePanel()}</div></div>`;
+  const input = (key, label, limit = 500, type = 'text') => field(label, `<input class="input w-full" type="${type}" data-setting="${key}" value="${esc(s[key])}" maxlength="${limit}" ${['title','author'].includes(key) ? 'required' : ''}>`);
+  const textarea = (key, label, limit, rows = 4) => field(label, `<textarea class="textarea w-full" rows="${rows}" data-setting="${key}" maxlength="${limit}">${esc(s[key])}</textarea>`);
+  workspace.innerHTML = pageHeading('L’IDENTITÉ DU SITE', 'Le blog', 'Vos textes de présentation et les visuels qui signent votre blog.', button('save-settings', `${icon('save')} Enregistrer les réglages`, '', 'primary')) +
+    `<div class="grid xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-6 items-start"><div class="flex flex-col gap-6">
+    ${panel('Identité et présentation', `${input('title','Nom du blog')}${textarea('description','Description du blog',500,2)}<div class="grid sm:grid-cols-2 gap-x-4">${input('author','Nom de l’auteur')}${input('role','Rôle ou activité')}</div>${textarea('bio','Présentation dans la fiche auteur',3000)}${input('footer','Texte du pied de page')}${input('siteUrl','Adresse publique du blog',500,'url')}${hint('Cette adresse est utilisée pour les liens de partage. Elle doit commencer par https://.')}`)}
+    ${panel('Page À propos', `${input('aboutTitle','Titre de la page')}${input('aboutSubtitle','Sous-titre')}${textarea('aboutIntro','Présentation',10000,5)}${input('aboutJourneyTitle','Titre du parcours')}${textarea('aboutJourney','Parcours',10000,5)}${input('aboutContactTitle','Titre du contact')}${textarea('aboutContact','Texte de contact',10000,3)}${hint('Séparez les paragraphes par une ligne vide. Le portrait et les liens se règlent sur cette page.')}<div class="mt-2"><a class="btn btn-sm btn-ghost" href="/a-propos.html" target="_blank" rel="noopener">Voir la page enregistrée ${icon('external')}</a></div>`)}
+    ${panel('Liens de contact', `${input('email','Adresse email',500,'email')}${input('instagram','Lien Instagram',500,'url')}${input('github','Lien des projets',500,'url')}${hint('Ces liens sont affichés sur la page À propos. Laissez un champ vide pour masquer le lien correspondant.')}`)}
+    </div><div class="flex flex-col gap-6">
+    ${panel('Page d’entrée', `<div id="welcome-preview">${welcomePreview(s.welcomeImage)}</div><div class="flex gap-2 mt-2">${button('setting-image','Choisir la photo','data-key="welcomeImage"','small')}${s.welcomeImage ? button('clear-welcome-image','Retirer','','btn btn-sm btn-ghost') : ''}</div>${textarea('welcomeText','Phrase d’accueil',300,2)}${hint('Cet écran s’affiche avant l’accueil, à la première visite. La photo choisie sera publiée avec le site.')}`)}
+    ${panel('Les visuels du blog', `<div class="grid grid-cols-2 gap-4">${[['avatar','Portrait de l’auteur','Changer le portrait'],['favicon','Icône du navigateur','Changer l’icône']].map(([key,label,action]) => `<div class="flex flex-col gap-2"><span class="text-sm font-medium">${label}</span><img id="setting-${key}-preview" class="w-full h-32 object-contain rounded-box border border-base-300 bg-base-200" src="${esc(imageURL(s[key]))}" alt="${label} actuel">${button('setting-image', action, `data-key="${key}"`, 'small')}</div>`).join('')}</div>${hint('Le portrait est utilisé dans la fiche auteur et sur la page À propos. Pour l’icône, choisissez une image carrée.')}`)}
+    ${panel('Préparer la mise en ligne', `${hint('Téléchargez les fichiers publics du blog dans une archive ZIP. Les brouillons, le gestionnaire et les sauvegardes restent sur cet ordinateur.')}<div class="mt-2">${button('export', `${icon('download')} Exporter le site`, '', 'small')}</div>`)}
+    ${schedulePanel()}</div></div>`;
 }
 function schedulePanel() {
   const s = state.schedule || {};
-  return `<section class="panel" aria-labelledby="schedule-heading"><h2 id="schedule-heading">Publication programmée</h2>
-    <p class="field-hint">Les articles programmés et leurs photos sont chiffrés dans le dépôt GitHub jusqu’à leur date de publication. GitHub a besoin de la même clé pour les mettre en ligne.</p>
-    ${s.locked ? `<p class="field-hint visual-error" role="alert">${s.locked} article(s) programmé(s) ne peuvent pas être lus : la clé de cet ordinateur est absente ou différente.</p>` : ''}
-    <ol class="field-hint schedule-steps"><li>${s.hasKey ? 'Affichez' : 'Créez'} puis copiez la clé.</li><li>Sur GitHub, ouvrez le dépôt puis Settings › Secrets and variables › Actions › New repository secret.</li><li>Nom : <code>BLOG_SCHEDULE_KEY</code>. Valeur : la clé copiée.</li></ol>
-    <p class="field-hint">Gardez une copie de cette clé dans un gestionnaire de mots de passe. Sans elle, les articles programmés ne peuvent plus être ouverts.</p>
-    <div id="schedule-key-slot"></div><div class="actions">${button('schedule-key', s.hasKey ? 'Afficher la clé' : 'Créer la clé', '', 'small')}</div></section>`;
+  return panel('Publication programmée', `${hint('Les articles programmés et leurs photos sont chiffrés dans le dépôt GitHub jusqu’à leur date de publication. GitHub a besoin de la même clé pour les mettre en ligne.')}
+    ${s.locked ? alertBox(`${s.locked} article(s) programmé(s) ne peuvent pas être lus : la clé de cet ordinateur est absente ou différente.`, 'error') : ''}
+    <ol class="list-decimal pl-5 text-sm space-y-1 my-2"><li>${s.hasKey ? 'Affichez' : 'Créez'} puis copiez la clé.</li><li>Sur GitHub, ouvrez le dépôt puis Settings › Secrets and variables › Actions › New repository secret.</li><li>Nom : <code class="kbd kbd-sm">BLOG_SCHEDULE_KEY</code>. Valeur : la clé copiée.</li></ol>
+    ${hint('Gardez une copie de cette clé dans un gestionnaire de mots de passe. Sans elle, les articles programmés ne peuvent plus être ouverts.')}
+    <div id="schedule-key-slot"></div><div class="mt-2">${button('schedule-key', s.hasKey ? 'Afficher la clé' : 'Créer la clé', '', 'small')}</div>`, 'aria-labelledby="schedule-heading"');
 }
 async function openPublish() {
   if (state.dirty && !await ask('Mettre en ligne la version enregistrée ?', 'Vos dernières modifications ne sont pas enregistrées. Seule la version enregistrée sera envoyée sur GitHub.', 'Continuer')) return;
   const status = await api('publish');
   const nothing = !status.changes.length && !status.ahead;
-  const changes = status.changes.length ? `<ul class="publish-changes">${status.changes.slice(0, 60).map(change => `<li><span>${esc(change.label)}</span><span class="muted">${esc(change.kind)}</span></li>`).join('')}${status.changes.length > 60 ? `<li class="muted">… et ${status.changes.length - 60} autre(s) fichier(s)</li>` : ''}</ul>` : '';
-  const branchWarning = status.branch !== status.deployBranch ? `<p class="field-hint visual-error">Vous êtes sur la branche « ${esc(status.branch)} ». Le site en ligne ne se met à jour que depuis « ${esc(status.deployBranch)} ».</p>` : '';
-  const behind = status.behind ? `<p class="field-hint visual-error">GitHub contient ${status.behind} enregistrement(s) absent(s) de cet ordinateur. Récupérez-les (git pull) avant de mettre en ligne.</p>` : '';
-  openModal(`<div class="dialog-header"><h2 id="modal-title">Mettre en ligne</h2>${button('cancel-dialog', 'Fermer')}</div>
-    ${nothing ? '<p class="dialog-copy">Tout est déjà en ligne : aucune modification à envoyer.</p>' : `<p class="dialog-copy">${status.changes.length ? `${status.changes.length} fichier(s) seront enregistrés puis envoyés sur GitHub.` : `${status.ahead} enregistrement(s) attendent d’être envoyés sur GitHub.`} Le site est mis à jour quelques minutes plus tard.</p>`}
+  const changes = status.changes.length ? `<ul class="list bg-base-200/50 rounded-box max-h-64 overflow-auto text-sm my-3">${status.changes.slice(0, 60).map(change => `<li class="list-row py-1.5"><span class="list-col-grow break-all">${esc(change.label)}</span><span class="badge badge-sm badge-ghost">${esc(change.kind)}</span></li>`).join('')}${status.changes.length > 60 ? `<li class="list-row py-1.5 text-base-content/60">… et ${status.changes.length - 60} autre(s) fichier(s)</li>` : ''}</ul>` : '';
+  const branchWarning = status.branch !== status.deployBranch ? alertBox(`Vous êtes sur la branche « ${esc(status.branch)} ». Le site en ligne ne se met à jour que depuis « ${esc(status.deployBranch)} ».`) : '';
+  const behind = status.behind ? alertBox(`GitHub contient ${status.behind} enregistrement(s) absent(s) de cet ordinateur. Récupérez-les (git pull) avant de mettre en ligne.`) : '';
+  openModal(`${modalHeader('Mettre en ligne')}
+    ${nothing ? '<p class="text-base-content/75">Tout est déjà en ligne : aucune modification à envoyer.</p>' : `<p class="text-base-content/75">${status.changes.length ? `${status.changes.length} fichier(s) seront enregistrés puis envoyés sur GitHub.` : `${status.ahead} enregistrement(s) attendent d’être envoyés sur GitHub.`} Le site est mis à jour quelques minutes plus tard.</p>`}
     ${branchWarning}${behind}${changes}
-    ${nothing ? '' : `<label class="field">Description (facultatif)<input id="publish-message" maxlength="120" placeholder="Nouvel article sur…"></label><p class="field-hint">Les brouillons, les sauvegardes et les photos non publiées restent sur cet ordinateur. Le site est vérifié avant l’envoi.</p>
-    <div class="dialog-footer">${button('cancel-dialog', 'Annuler')}${button('publish-confirmed', 'Mettre en ligne', status.behind ? 'disabled' : '', 'primary')}</div>`}`);
+    ${nothing ? '' : `${field('Description <span class="font-normal opacity-60">(facultatif)</span>', '<input id="publish-message" class="input w-full" maxlength="120" placeholder="Nouvel article sur…">')}${hint('Les brouillons, les sauvegardes et les photos non publiées restent sur cet ordinateur. Le site est vérifié avant l’envoi.')}
+    ${modalActions(button('cancel-dialog', 'Annuler', '', 'btn btn-ghost') + button('publish-confirmed', 'Mettre en ligne', status.behind ? 'disabled' : '', 'primary'))}`}`);
 }
 function renderHistory(items) {
-  workspace.innerHTML = pageHeading('VOS VERSIONS PRÉCÉDENTES', 'Les sauvegardes', 'Chaque enregistrement conserve les fichiers avant leur modification.', button('reload-page','Actualiser')) +
-    (items.length ? `<div class="history-list">${items.map(item => `<article class="history-row"><div><h3>${esc(item.label)}</h3><p>${esc(formatDate(item.date))} · ${item.files.length} fichier${item.files.length > 1 ? 's' : ''}</p><details><summary>Voir les fichiers concernés</summary><ul>${item.files.map(file => `<li>${esc(file)}</li>`).join('')}</ul></details></div><div class="actions">${item.canRestore ? button('restore','Annuler cette opération',`data-id="${esc(item.id)}"`,'small') : '<span class="history-hint">Des fichiers ont été modifiés depuis cette opération.</span>'}</div></article>`).join('')}</div>` : '<div class="empty"><h2>Votre historique commencera au premier enregistrement</h2><p>Les versions précédentes des articles et des images seront conservées ici.</p></div>') +
-    '<p class="footnote">Une restauration crée elle aussi une sauvegarde. Pour revenir plus loin, annulez d’abord les opérations récentes sur les mêmes fichiers.</p>';
+  workspace.innerHTML = pageHeading('VOS VERSIONS PRÉCÉDENTES', 'Les sauvegardes', 'Chaque enregistrement conserve les fichiers avant leur modification.', button('reload-page', `${icon('refresh')} Actualiser`, '', 'btn btn-ghost')) +
+    (items.length ? `<ul class="list bg-base-100 border border-base-300 rounded-box">${items.map(item => `<li class="list-row items-start"><div class="list-col-grow min-w-0"><h3 class="font-medium">${esc(item.label)}</h3><p class="text-xs text-base-content/60">${esc(formatDate(item.date))} · ${item.files.length} fichier${item.files.length > 1 ? 's' : ''}</p><details class="collapse collapse-arrow bg-base-200/50 mt-2 text-sm"><summary class="collapse-title py-2 min-h-0">Voir les fichiers concernés</summary><ul class="collapse-content text-xs text-base-content/70 break-all list-disc pl-8">${item.files.map(file => `<li>${esc(file)}</li>`).join('')}</ul></details></div>${item.canRestore ? button('restore', `${icon('restore')} Annuler cette opération`, `data-id="${esc(item.id)}"`, 'small') : '<span class="text-xs text-base-content/55 max-w-40 text-right">Des fichiers ont été modifiés depuis cette opération.</span>'}</li>`).join('')}</ul>` : emptyState('Votre historique commencera au premier enregistrement', 'Les versions précédentes des articles et des images seront conservées ici.')) +
+    '<p class="text-xs text-base-content/55 mt-6">Une restauration crée elle aussi une sauvegarde. Pour revenir plus loin, annulez d’abord les opérations récentes sur les mêmes fichiers.</p>';
 }
 
 async function showSiteCheck(forExport = false) {
   const report = await api('check');
   const errors = report.issues.filter(issue => issue.severity === 'error').length;
   const warnings = report.issues.length - errors;
-  const list = report.issues.length ? report.issues.map(issue => `<div class="check-item ${issue.severity === 'error' ? 'error' : ''}"><strong>${issue.severity === 'error' ? 'À corriger' : 'À vérifier'} · ${esc(issue.title)}</strong><span>${esc(issue.detail)}</span>${issue.slug && state.articles.some(a => a.slug === issue.slug) ? ` ${button('check-edit','Ouvrir l’article',`data-slug="${esc(issue.slug)}"`,'small')}` : ''}</div>`).join('') : '<p>Aucun problème détecté dans les points vérifiés.</p>';
-  openModal(`<div class="dialog-header"><h2 id="modal-title">Vérification du site</h2>${button('cancel-dialog','Fermer')}</div><p class="dialog-copy">${report.published} article(s) dans le blog · ${report.drafts} brouillon(s) · ${errors} erreur(s) · ${warnings} point(s) à vérifier</p><div class="check-results">${list}</div><p class="field-hint">Contrôle des articles enregistrés, des images locales et des descriptions. Les liens externes ne sont pas vérifiés (${report.externalLinks} repéré(s)). Les brouillons ne sont pas exportés.</p>${forExport ? `<div class="dialog-footer">${button('cancel-dialog','Revenir')}${button('export-confirmed',report.issues.length ? 'Exporter quand même' : 'Exporter le site','','primary')}</div>` : ''}`);
+  const list = report.issues.length ? `<ul class="flex flex-col gap-2 max-h-[50vh] overflow-auto">${report.issues.map(issue => `<li role="${issue.severity === 'error' ? 'alert' : 'note'}" class="alert ${issue.severity === 'error' ? 'alert-error' : 'alert-warning'} alert-soft items-start text-sm"><div class="min-w-0"><strong class="block">${issue.severity === 'error' ? 'À corriger' : 'À vérifier'} · ${esc(issue.title)}</strong><span>${esc(issue.detail)}</span></div>${issue.slug && state.articles.some(a => a.slug === issue.slug) ? button('check-edit', 'Ouvrir l’article', `data-slug="${esc(issue.slug)}"`, 'btn btn-xs') : ''}</li>`).join('')}</ul>` : `<div role="status" class="alert alert-success alert-soft">${icon('check')} Aucun problème détecté dans les points vérifiés.</div>`;
+  const stat = (value, label, tone = '') => `<div class="stat py-2 px-4"><div class="stat-value text-xl ${tone}">${value}</div><div class="stat-desc">${label}</div></div>`;
+  openModal(`${modalHeader('Vérification du site')}<div class="stats stats-horizontal w-full border border-base-300 mb-4 overflow-x-auto">${stat(report.published, 'dans le blog')}${stat(report.drafts, 'brouillon(s)')}${stat(errors, 'erreur(s)', errors ? 'text-error' : '')}${stat(warnings, 'à vérifier', warnings ? 'text-warning' : '')}</div>${list}<p class="text-xs text-base-content/55 mt-4">Contrôle des articles enregistrés, des images locales et des descriptions. Les liens externes ne sont pas vérifiés (${report.externalLinks} repéré(s)). Les brouillons ne sont pas exportés.</p>${forExport ? modalActions(button('cancel-dialog','Revenir','','btn btn-ghost') + button('export-confirmed', report.issues.length ? 'Exporter quand même' : 'Exporter le site', '', 'primary')) : ''}`);
 }
 
 document.addEventListener('input', event => {
@@ -792,7 +867,7 @@ document.addEventListener('change', event => {
   if (target.id === 'picker-album') renderPicker();
   if (target.dataset.mediaSelect) {
     if (target.checked) state.mediaSelection.add(target.dataset.mediaSelect); else state.mediaSelection.delete(target.dataset.mediaSelect);
-    target.closest('.media-card').classList.toggle('selected', target.checked); renderMediaSelection();
+    const card = target.closest('.media-card'); card.classList.toggle('border-primary', target.checked); card.classList.toggle('ring-2', target.checked); card.classList.toggle('ring-primary/40', target.checked); card.classList.toggle('border-base-300', !target.checked); renderMediaSelection();
   }
   if (target.dataset.prop === 'type' && state.editor) {
     const index = Number(target.dataset.block), previous = state.editor.content[index];
@@ -809,12 +884,13 @@ document.addEventListener('change', event => {
   if (target.id === 'upload-input') { run(() => uploadFiles([...target.files])); target.value = ''; }
   if (target.id === 'replace-input') { const files = [...target.files]; target.value = ''; run(() => uploadFiles(files, state.selectedMedia)); }
 });
+const DROP_CLASSES = ['border-primary', 'bg-primary/10'];
 document.addEventListener('dragover', event => {
-  if (event.target.closest('#media-drop')) { event.preventDefault(); $('#media-drop').classList.add('dragover'); }
+  if (event.target.closest('#media-drop')) { event.preventDefault(); $('#media-drop').classList.add(...DROP_CLASSES); }
 });
-document.addEventListener('dragleave', event => { if (event.target.id === 'media-drop') event.target.classList.remove('dragover'); });
+document.addEventListener('dragleave', event => { const zone = event.target.closest?.('#media-drop'); if (zone && !zone.contains(event.relatedTarget)) zone.classList.remove(...DROP_CLASSES); });
 document.addEventListener('drop', event => {
-  if (state.route === '/media') { event.preventDefault(); $('#media-drop')?.classList.remove('dragover'); run(() => uploadFiles([...event.dataTransfer.files])); }
+  if (state.route === '/media') { event.preventDefault(); $('#media-drop')?.classList.remove(...DROP_CLASSES); run(() => uploadFiles([...event.dataTransfer.files])); }
 });
 document.addEventListener('mousedown', event => { if (event.target.closest('[data-action^="format-"]')) event.preventDefault(); });
 
@@ -861,7 +937,7 @@ document.addEventListener('click', event => {
       if (action === 'media-clear') { state.mediaSelection.clear(); renderMediaResults(); return; }
       if (action === 'album-assign') {
         if (!state.albums.albums.length) { albumForm(); return; }
-        openModal(`<div class="dialog-header"><h2 id="modal-title">Ajouter la sélection à un album</h2></div><label>Album<select id="album-destination">${albumOptions(state.mediaAlbum, false)}</select></label><p class="field-hint">${state.mediaSelection.size} image(s) sélectionnée(s). Leur classement actuel sera conservé.</p><div class="dialog-footer">${button('album-new', 'Nouvel album')}${button('cancel-dialog', 'Annuler')}${button('album-assign-save', 'Ajouter', '', 'primary')}</div>`); return;
+        openModal(`${modalHeader('Ajouter la sélection à un album')}${field('Album', `<select id="album-destination" class="select w-full">${albumOptions(state.mediaAlbum, false)}</select>`)}${hint(`${state.mediaSelection.size} image(s) sélectionnée(s). Leur classement actuel sera conservé.`)}${modalActions(button('album-new', 'Nouvel album', '', 'btn btn-ghost sm:mr-auto') + button('cancel-dialog', 'Annuler', '', 'btn btn-ghost') + button('album-assign-save', 'Ajouter', '', 'primary'))}`, 'max-w-md'); return;
       }
       if (action === 'album-assign-save' || action === 'album-remove-images') {
         const add = action === 'album-assign-save', id = add ? $('#album-destination').value : state.mediaAlbum;
@@ -893,13 +969,13 @@ document.addEventListener('click', event => {
         const a = state.editor;
         const base = state.settings.siteUrl || 'https://sacez53.github.io/sachaphoto_blog/';
         const shareURL = `${base.endsWith('/') ? base : base + '/'}partage/${encodeURIComponent(a.slug || 'adresse-de-l-article')}/`;
-        openModal(`<div class="dialog-header"><h2 id="modal-title">Aperçu du partage</h2>${button('cancel-dialog','Fermer')}</div><p class="dialog-copy">Voici un aperçu indicatif. La présentation varie selon le réseau social.</p><div class="share-card">${a.image ? `<img src="${esc(imageURL(a.image))}" alt="">` : '<div class="share-placeholder">Ajoutez une image de couverture</div>'}<div class="share-copy"><span>${esc(base)}</span><h3>${esc(a.title || 'Titre de votre article')}</h3><p>${esc(a.excerpt || 'Ajoutez un résumé pour présenter votre article.')}</p></div></div><p class="field-hint">Lien à partager après la mise en ligne : <span class="share-url">${esc(shareURL)}</span></p><p class="field-hint">L’export du site crée une page de partage pour chaque article publié. Les brouillons restent privés.</p><div class="dialog-footer">${button('copy-share','Copier le lien','','primary')}</div>`);
+        openModal(`${modalHeader('Aperçu du partage', true, 'Aperçu indicatif : la présentation varie selon le réseau social.')}<div class="card card-side bg-base-200/60 border border-base-300 overflow-hidden max-sm:card-normal">${a.image ? `<figure class="sm:w-48 shrink-0"><img class="h-full w-full object-cover" src="${esc(imageURL(a.image))}" alt=""></figure>` : '<div class="sm:w-48 grid place-items-center bg-base-300 text-sm text-base-content/60 p-6">Ajoutez une image de couverture</div>'}<div class="card-body p-4 gap-1"><span class="text-xs text-base-content/55 truncate">${esc(base)}</span><h3 class="font-semibold">${esc(a.title || 'Titre de votre article')}</h3><p class="text-sm text-base-content/70 line-clamp-3">${esc(a.excerpt || 'Ajoutez un résumé pour présenter votre article.')}</p></div></div><p class="text-sm mt-4">Lien à partager après la mise en ligne :</p><code class="block text-xs bg-base-200 rounded-field px-3 py-2 mt-1 break-all">${esc(shareURL)}</code>${hint('L’export du site crée une page de partage pour chaque article publié. Les brouillons restent privés.', 'style="margin-top:.5rem"')}${modalActions(button('copy-share','Copier le lien','','primary'))}`);
         state.shareURL = shareURL; return;
       }
       if (action === 'schedule-key') {
         const { key } = await api('schedule-key', 'POST', {});
         state.schedule = { ...(state.schedule || {}), hasKey: true };
-        $('#schedule-key-slot').innerHTML = `<label class="field">Clé de publication<input id="schedule-key-value" readonly value="${esc(key)}" spellcheck="false" autocomplete="off"></label><div class="actions">${button('copy-schedule-key', 'Copier la clé', '', 'small')}</div>`;
+        $('#schedule-key-slot').innerHTML = field('Clé de publication', `<div class="join w-full"><input id="schedule-key-value" class="input join-item flex-1 font-mono text-xs" readonly value="${esc(key)}" spellcheck="false" autocomplete="off">${button('copy-schedule-key', 'Copier', '', 'btn join-item')}</div>`);
         control.remove(); $('#schedule-key-value').focus(); $('#schedule-key-value').select(); return;
       }
       if (action === 'copy-schedule-key') { await navigator.clipboard.writeText($('#schedule-key-value').value); toast('Clé copiée. Collez-la dans le secret GitHub BLOG_SCHEDULE_KEY.'); return; }
@@ -939,7 +1015,7 @@ document.addEventListener('click', event => {
         const selected = textarea.value.slice(start,end) || (action === 'format-link' ? 'texte du lien' : 'texte');
         let replacement = action === 'format-bold' ? `**${selected}**` : `*${selected}*`;
         if (action === 'format-link') {
-          openModal(`<div class="dialog-header"><h2 id="modal-title">Ajouter un lien</h2></div><label>Adresse du lien<input id="link-url" type="url" placeholder="https://…"></label><div class="dialog-footer">${button('cancel-dialog','Annuler')}${button('confirm-dialog','Insérer le lien','','primary')}</div>`);
+          openModal(`${modalHeader('Ajouter un lien', false)}${field('Adresse du lien', '<input id="link-url" class="input w-full" type="url" placeholder="https://…">')}${modalActions(button('cancel-dialog','Annuler','','btn btn-ghost') + button('confirm-dialog','Insérer le lien','','primary'))}`, 'max-w-md');
           const input = $('#link-url'); input.focus();
           const accepted = await new Promise(resolve => { dialogResolve = resolve; });
           if (!accepted) return;
@@ -1050,7 +1126,7 @@ document.addEventListener('click', event => {
         storeScratch();
         if (!await ask('Arrêter le gestionnaire ?', state.dirty && !state.editor ? 'Les réglages modifiés n’ont pas été enregistrés. Ils seront perdus si vous arrêtez le gestionnaire.' : 'Relancez gerer-blog.bat pour revenir dans votre atelier. Une saisie d’article en cours reste conservée dans ce navigateur.', 'Arrêter')) return;
         await api('stop','POST',{}); state.dirty = false;
-        workspace.innerHTML = '<div class="empty"><h1>À bientôt dans l’atelier</h1><p>Le gestionnaire est arrêté. Vous pouvez fermer cet onglet.<br>Pour le rouvrir, double-cliquez sur gerer-blog.bat.</p></div>'; return;
+        workspace.innerHTML = emptyState('À bientôt dans l’atelier', 'Le gestionnaire est arrêté. Vous pouvez fermer cet onglet.<br>Pour le rouvrir, double-cliquez sur gerer-blog.bat.', '', 'h1'); return;
       }
     } finally { delete control.dataset.pending; }
   });
@@ -1068,7 +1144,7 @@ async function start() {
     state.articles = await api('articles');
     await route();
   } catch (error) {
-    workspace.innerHTML = `<div class="empty"><h1>Le gestionnaire est indisponible</h1><p>${esc(error.message)}</p><p>Double-cliquez sur gerer-blog.bat puis actualisez cette page.</p></div>`;
+    workspace.innerHTML = emptyState('Le gestionnaire est indisponible', `${esc(error.message)}<br>Double-cliquez sur gerer-blog.bat puis actualisez cette page.`, '', 'h1');
   }
 }
 setInterval(async () => {

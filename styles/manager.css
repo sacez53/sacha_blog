@@ -1,93 +1,38 @@
 /* ============================================================
    GESTIONNAIRE — Source du style (Tailwind CSS 4 + daisyUI 5)
    Compilé dans _manager/public/style.css par « npm run css ».
-   Les classes de app.js sont conservées : elles reçoivent ici
-   l'apparence des composants daisyUI (btn, input, badge, alert…).
+   L'interface utilise directement les composants daisyUI dans
+   _manager/public/index.html et les gabarits de app.js.
    ============================================================ */
 
 @import "tailwindcss" source(none);
 @import "./themes.css";
+
+@source "../_manager/public/index.html";
+@source "../_manager/public/app.js";
 
 @plugin "daisyui" {
   themes: false;
   logs: false;
 }
 
-/* La mise en page passe après les composants : ses réglages précis gardent la main. */
-@layer theme, base, components, utilities, layout;
-@import "./manager-layout.css" layer(layout);
-
 @theme {
   --font-sans: var(--blog-font, 'Inter', system-ui, sans-serif);
 }
 
 @layer base {
-  :root { font-size: 14px; font-synthesis: none; }
-  body { @apply bg-base-100 text-base-content font-sans leading-relaxed; }
-  a { color: inherit; }
+  :root { font-size: 15px; font-synthesis: none; }
   :focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
-  svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
 }
 
 @layer components {
-  /* --- Boutons --- */
-  button:not(.media-thumb-button):not(h2 > button):not(.carousel-pages button),
-  .button,
-  .sidebar nav a {
-    @apply btn font-medium h-auto min-h-(--size) py-1.5 leading-snug;
-  }
-  .primary { @apply btn-primary; }
-  .danger { @apply btn-outline btn-error; }
-  .small { @apply btn-sm; }
-  .icon-button { @apply btn-square btn-sm text-base; }
-  .text-button { @apply btn-ghost btn-sm font-normal text-base-content/65 hover:text-base-content; }
-  .block-controls button { @apply btn-ghost btn-xs btn-square; }
-  .formatbar button { @apply btn-xs btn-soft; }
-  .toast button { @apply btn-ghost btn-xs btn-circle text-base; }
-  .tabs button { @apply btn-ghost btn-sm font-normal text-base-content/70; }
-  .tabs button[aria-pressed="true"] { @apply bg-base-100 border-base-300 text-base-content font-medium shadow-sm; }
-  .tabs { @apply flex flex-wrap gap-1 p-1 rounded-field bg-base-200; }
+  /* Serveur local injoignable : app.js ajoute la classe offline sur <body>. */
+  body.offline .connection { @apply text-error; }
+  body.offline .connection .status { @apply status-error; }
 
-  /* --- Navigation --- */
-  .sidebar nav a { @apply btn-ghost btn-sm font-normal text-base-content/75 no-underline; }
-  .sidebar nav a:hover { @apply text-base-content; }
-  .sidebar nav a[aria-current="page"] { @apply btn-active text-base-content font-medium; }
-  .sidebar nav a span { @apply badge badge-sm badge-ghost; }
-  .sidebar nav a span:empty { display: none; }
+  /* Aperçus des outils Instagram : l'image garde ses proportions dans la colonne. */
+  .visual-canvas { @apply block w-full h-auto rounded-box border border-base-300 bg-base-200 shadow-sm; }
 
-  /* --- Champs --- */
-  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]) {
-    @apply input w-full mt-1.5;
-  }
-  textarea { @apply textarea w-full mt-1.5 min-h-24; }
-  select { @apply select w-full mt-1.5; }
-  input[readonly] { @apply bg-base-200 text-base-content/65; }
-  input[type="checkbox"] { @apply checkbox checkbox-sm checkbox-primary; }
-  input[type="range"] { @apply range range-xs range-primary; }
-
-  /* Zones de saisie intégrées aux blocs de l'éditeur : sans cadre. */
-  .block-body textarea, .block-type select { @apply shadow-none border-0 bg-transparent focus:outline-none focus-within:outline-none; }
-  .block-type select { @apply select-sm w-auto; }
-
-  /* --- Étiquettes --- */
-  .badge { @apply badge badge-sm badge-soft badge-primary; }
-  .badge.draft { @apply badge-warning; }
-  .badge.featured { @apply badge-neutral; }
-
-  /* --- Panneaux et états --- */
-  .panel { @apply bg-base-100 border border-base-300 rounded-box p-6 max-[650px]:p-[18px]; }
-  .editor-aside .panel { @apply p-5 max-[1150px]:p-4; }
-  .empty { @apply bg-base-100 border border-dashed border-base-300 rounded-box text-center px-6 py-16 max-[650px]:px-5 max-[650px]:py-10 leading-loose text-base-content/65; }
-
-  /* --- Fenêtres --- */
-  dialog {
-    @apply bg-base-100 text-base-content border border-base-300 rounded-box shadow-2xl p-7 max-[650px]:p-5;
-    width: min(740px, calc(100vw - 32px));
-    max-height: 90vh;
-  }
-  dialog::backdrop { background: color-mix(in oklab, var(--color-neutral) 45%, transparent); }
-
-  /* --- Messages --- */
-  .toast { @apply alert alert-success alert-soft shadow-lg text-[13px] leading-relaxed pointer-events-auto flex items-start; }
-  .toast.error { @apply alert-error; }
+  /* Aperçu de l'article en largeur de téléphone. */
+  #preview-frame.mobile { width: 390px; max-width: 100%; @apply border-x border-base-300; }
 }

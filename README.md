@@ -117,7 +117,7 @@ Le blog et le gestionnaire utilisent [daisyUI 5](https://daisyui.com/) sur Tailw
 
 - `styles/themes.css` : les thèmes `sachaphoto` (clair) et `sachaphoto-sombre`, choisi automatiquement par le blog quand l’appareil est en mode sombre. Le gestionnaire reste en thème clair.
 - `styles/blog.css` : le style du blog, compilé dans `assets/css/style.css`.
-- `styles/manager.css` et `styles/manager-layout.css` : le style du gestionnaire, compilé dans `_manager/public/style.css`.
+- `styles/manager.css` : le style du gestionnaire, compilé dans `_manager/public/style.css`. L’interface utilise directement les composants daisyUI (drawer, menu, card, list, modal, stats…) dans `_manager/public/index.html` et les gabarits de `app.js`.
 
 Les fichiers compilés sont versionnés : ne les modifiez pas à la main. Après une modification dans `styles/`, lancez `npm install` (la première fois) puis `npm run css`. Le déploiement vérifie que le CSS compilé correspond aux sources.
 
